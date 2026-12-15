@@ -1,0 +1,54 @@
+name: build-clearnet-package
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust (musl x86_64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Zig (для кросс-компиляции C-зависимостей)
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.15.2
+
+      # APK для /updates/android подхватывается из свежего релиза belka-android.
+      - name: Android APK из belka-android (если есть)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
+        run: |
+          gh release download --repo "${{ github.repository_owner }}/belka-android" \
+            --pattern belka.apk --pattern android-latest.json \
+            --dir "${{ github.workspace }}"
+
+      - name: Сборка пакета
+        env:
+          BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
+        run: sh scripts/build-clearnet.sh dist
+
+      - name: Публикация в Releases (по тегу)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/belka-clearnet-x86_64.tar.gz
+
+      - name: Артефакты (ручной запуск)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: belka-clearnet-package
+          path: dist/belka-clearnet-x86_64.tar.gz
