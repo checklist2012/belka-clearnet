@@ -39,10 +39,16 @@ else
 	ZIG_BIN="$CACHE/zig-$zig_arch-linux-0.15.2/zig"
 fi
 export ZIG_BIN
-# Обёртки фильтруют --target=...-unknown-linux-musl (cc-rs): zig понимает только
-# короткую форму -target <arch>-linux-musl, нашу добавляем сами. Линкер — тоже cc (драйвер).
-for arch in x86_64; do
-	cat > "$WRAP/$arch-cc" <<EOF2
+# Обёртки поверх zig (логика проверена локальными сборками):
+# cc режет --target=...-unknown-linux-musl (cc-rs), ld фильтрует GCC-аргументы rustc
+# и зовёт lld с нужной эмуляцией.
+gen_wrappers() {
+	for arch in "$@"; do
+		case $arch in
+			x86_64) emulation=elf_x86_64 ;;
+			aarch64) emulation=aarch64elf ;;
+		esac
+		cat > "$WRAP/$arch-cc" <<EOF2
 #!/bin/bash
 args=()
 skip=0
@@ -56,9 +62,23 @@ for a in "\$@"; do
 done
 exec "$ZIG_BIN" cc -target $arch-linux-musl "\${args[@]}"
 EOF2
-	cp "$WRAP/$arch-cc" "$WRAP/$arch-ld"
-	chmod +x "$WRAP/$arch-cc" "$WRAP/$arch-ld"
+		cat > "$WRAP/$arch-ld" <<EOF2
+#!/bin/bash
+args=()
+for arg in "\$@"; do
+  case "\$arg" in
+    -Wl,*) IFS=, read -ra forwarded <<< "\${arg#-Wl,}"; args+=("\${forwarded[@]}");;
+    -nostartfiles|-nodefaultlibs|-no-pie|-m64|-fuse-ld=*) ;;
+    -static-pie) args+=(-static -pie --no-dynamic-linker);;
+    *) args+=("\$arg");;
+  esac
 done
+exec "$ZIG_BIN" ld.lld -m $emulation "\${args[@]}"
+EOF2
+		chmod +x "$WRAP/$arch-cc" "$WRAP/$arch-ld"
+	done
+}
+gen_wrappers x86_64
 printf '#!/bin/sh\nexec "%s" ar "$@"\n' "$ZIG_BIN" > "$WRAP/zig-ar"
 chmod +x "$WRAP/zig-ar"
 
