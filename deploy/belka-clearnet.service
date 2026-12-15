@@ -1,0 +1,25 @@
+[Unit]
+Description=Belka Clearnet
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=belka-clearnet
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/belka-clearnet
+Environment=BELKA_ADDR=127.0.0.1:18743
+Environment=BELKA_DATA_DIR=/var/lib/belka-clearnet
+Environment=BELKA_SECURE_COOKIE=1
+Environment=BELKA_ICE_SERVERS=[]
+EnvironmentFile=/etc/belka-clearnet/env
+ExecStart=/usr/local/lib/belka-clearnet/belka
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

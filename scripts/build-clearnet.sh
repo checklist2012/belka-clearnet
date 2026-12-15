@@ -1,0 +1,78 @@
+#!/bin/sh
+# Сборка Clearnet-пакета Belka (VPS x86_64, musl, с совместным просмотром):
+#
+#   sh scripts/build-clearnet.sh [каталог-результат]   # по умолчанию dist/
+#
+# Нужны: sh, curl (для zig, если его нет), Rust (cargo). Zig и обёртки
+# кросс-компиляции скрипт делает сам в кэш ${BELKA_BUILD_CACHE:-~/.cache/belka-build}.
+# APK Android-клиента для /updates/android кладётся внутрь пакета, если задан
+# BELKA_APK_FILE (файл) или BELKA_APK_URL (прямая ссылка на belka.apk;
+# android-latest.json ожидается рядом по тому же URL-пути).
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+OUT="${1:-$HERE/dist}"
+TARGET="${RUST_TARGET:-x86_64-unknown-linux-musl}"
+CACHE="${BELKA_BUILD_CACHE:-$HOME/.cache/belka-build}"
+WRAP="$CACHE/zig-wrappers"
+STAGE="$OUT/belka-clearnet-ubuntu24-x86_64"
+
+mkdir -p "$OUT" "$WRAP" "$STAGE"
+
+if [ -n "${ZIG_BIN:-}" ] && [ -x "$ZIG_BIN" ]; then
+	:
+elif command -v zig >/dev/null 2>&1; then
+	ZIG_BIN=$(command -v zig)
+else
+	case "$(uname -m)" in
+		x86_64) zig_arch=x86_64 ;;
+		aarch64|arm64) zig_arch=aarch64 ;;
+		*) echo "Неподдерживаемая архитектура сборки: $(uname -m)" >&2; exit 1 ;;
+	esac
+	if [ ! -x "$CACHE/zig-$zig_arch-linux-0.15.2/zig" ]; then
+		echo "==> скачиваем zig 0.15.2 в $CACHE"
+		mkdir -p "$CACHE/dl"
+		curl -fsSL "https://ziglang.org/download/0.15.2/zig-$zig_arch-linux-0.15.2.tar.xz" \
+			-o "$CACHE/dl/zig.tar.xz"
+		tar -xJf "$CACHE/dl/zig.tar.xz" -C "$CACHE"
+	fi
+	ZIG_BIN="$CACHE/zig-$zig_arch-linux-0.15.2/zig"
+fi
+export ZIG_BIN
+printf '#!/bin/sh\nexec "%s" cc -target x86_64-linux-musl "$@"\n' "$ZIG_BIN" > "$WRAP/x86_64-cc"
+printf '#!/bin/sh\nexec "%s" ld "$@"\n' "$ZIG_BIN" > "$WRAP/x86_64-ld"
+printf '#!/bin/sh\nexec "%s" ar "$@"\n' "$ZIG_BIN" > "$WRAP/zig-ar"
+chmod +x "$WRAP/x86_64-cc" "$WRAP/x86_64-ld" "$WRAP/zig-ar"
+
+export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-$WRAP/x86_64-cc}"
+export AR_x86_64_unknown_linux_musl="${AR_x86_64_unknown_linux_musl:-$WRAP/zig-ar}"
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER:-$WRAP/x86_64-ld}"
+if ! command -v cargo >/dev/null 2>&1 && [ -n "${RUSTC:-}" ] && [ -x "$RUSTC" ]; then
+	export PATH="$(dirname "$RUSTC"):$PATH"
+fi
+command -v cargo >/dev/null 2>&1 || { echo "Нужен cargo (Rust). Поставь: https://rustup.rs" >&2; exit 1; }
+
+echo "==> belka (Clearnet: фича watch включена)"
+(
+	cd "$HERE/belka-0.1.0"
+	cargo build --release --target "$TARGET"
+)
+cp "$HERE/belka-0.1.0/target/$TARGET/release/belka" "$STAGE/belka"
+cp "$HERE/deploy/install.sh" "$HERE/deploy/belka-clearnet.service" "$STAGE/"
+chmod 755 "$STAGE/belka"
+
+echo "==> Android APK для /updates/android"
+if [ -n "${BELKA_APK_FILE:-}" ] && [ -f "$BELKA_APK_FILE" ]; then
+	cp "$BELKA_APK_FILE" "$STAGE/belka.apk"
+	[ -f "$(dirname "$BELKA_APK_FILE")/android-latest.json" ] \
+		&& cp "$(dirname "$BELKA_APK_FILE")/android-latest.json" "$STAGE/android-latest.json" || true
+elif [ -n "${BELKA_APK_URL:-}" ]; then
+	curl -fsSL "$BELKA_APK_URL" -o "$STAGE/belka.apk"
+	curl -fsSL "$(dirname "$BELKA_APK_URL")/android-latest.json" -o "$STAGE/android-latest.json" || true
+else
+	echo "    APK не задан (BELKA_APK_FILE/BELKA_APK_URL) — пакет без него, /updates/android будет пустой." >&2
+fi
+
+tar -czf "$OUT/belka-clearnet-x86_64.tar.gz" -C "$OUT" belka-clearnet-ubuntu24-x86_64
+echo "Готово: $OUT/belka-clearnet-x86_64.tar.gz"
+ls -lh "$OUT/belka-clearnet-x86_64.tar.gz"
