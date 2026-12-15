@@ -39,10 +39,28 @@ else
 	ZIG_BIN="$CACHE/zig-$zig_arch-linux-0.15.2/zig"
 fi
 export ZIG_BIN
-printf '#!/bin/sh\nexec "%s" cc -target x86_64-linux-musl "$@"\n' "$ZIG_BIN" > "$WRAP/x86_64-cc"
-printf '#!/bin/sh\nexec "%s" ld "$@"\n' "$ZIG_BIN" > "$WRAP/x86_64-ld"
+# Обёртки фильтруют --target=...-unknown-linux-musl (cc-rs): zig понимает только
+# короткую форму -target <arch>-linux-musl, нашу добавляем сами. Линкер — тоже cc (драйвер).
+for arch in x86_64; do
+	cat > "$WRAP/$arch-cc" <<EOF2
+#!/bin/bash
+args=()
+skip=0
+for a in "\$@"; do
+  if [ "\$skip" = 1 ]; then skip=0; continue; fi
+  case "\$a" in
+    --target=*) ;;
+    --target) skip=1 ;;
+    *) args+=("\$a") ;;
+  esac
+done
+exec "$ZIG_BIN" cc -target $arch-linux-musl "\${args[@]}"
+EOF2
+	cp "$WRAP/$arch-cc" "$WRAP/$arch-ld"
+	chmod +x "$WRAP/$arch-cc" "$WRAP/$arch-ld"
+done
 printf '#!/bin/sh\nexec "%s" ar "$@"\n' "$ZIG_BIN" > "$WRAP/zig-ar"
-chmod +x "$WRAP/x86_64-cc" "$WRAP/x86_64-ld" "$WRAP/zig-ar"
+chmod +x "$WRAP/zig-ar"
 
 export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-$WRAP/x86_64-cc}"
 export AR_x86_64_unknown_linux_musl="${AR_x86_64_unknown_linux_musl:-$WRAP/zig-ar}"
