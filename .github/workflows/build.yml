@@ -28,7 +28,7 @@ jobs:
       - name: Android APK из belka-android (если есть)
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.ANDROID_RELEASE_TOKEN || github.token }}
           BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
         run: |
           gh release download --repo "${{ github.repository_owner }}/belka-android" \
