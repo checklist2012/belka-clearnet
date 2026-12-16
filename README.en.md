@@ -389,6 +389,14 @@ in square brackets.
 `systemctl status belka-clearnet`, `journalctl -u belka-clearnet -f`,
 `curl https://<domain>/updates/android`.
 
+## Support the Belka developers
+
+If Belka is useful to you, you can support its creators and developers directly (this is not the instance sponsor badge — that one is configured by the owner of your server):
+
+- BTC: `bc1qtt67fvj2r8g9u60dxnlvp9q7h4r4cctl0ar7vp`
+- ETH: `0x09a404df79d3521e6a317d8a455416e442b0a8a9`
+- USDT (TRC-20): `TBz6d1yGetZfkA9a4C1KphKYtTTjnTS5Zx`
+
 ## License
 
 MIT — see the `LICENSE` file at the repository root.

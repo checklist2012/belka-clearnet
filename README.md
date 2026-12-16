@@ -384,6 +384,14 @@ Android-клиент — [belka-android](https://github.com/checklist2012/belka-
 `systemctl status belka-clearnet`, `journalctl -u belka-clearnet -f`,
 `curl https://<домен>/updates/android`.
 
+## Поддержать разработчиков Belka
+
+Если Belka оказалась полезна — можно поддержать её создателей и разработчиков напрямую (это не плашка спонсора инстанса, её настраивает владелец своего сервера):
+
+- BTC: `bc1qtt67fvj2r8g9u60dxnlvp9q7h4r4cctl0ar7vp`
+- ETH: `0x09a404df79d3521e6a317d8a455416e442b0a8a9`
+- USDT (TRC-20): `TBz6d1yGetZfkA9a4C1KphKYtTTjnTS5Zx`
+
 ## Лицензия
 
 MIT — см. файл `LICENSE` в корне репозитория.
