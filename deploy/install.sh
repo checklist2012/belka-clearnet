@@ -94,7 +94,7 @@ if [ "$MODE" = auto ] && [ -n "$DOMAIN" ] && getent ahostsv4 "$DOMAIN" >/dev/nul
 fi
 if [ "$want_domain" = 1 ] && [ -n "$DOMAIN" ] && ! getent ahostsv4 "$DOMAIN" >/dev/null 2>&1; then
     echo "WARNING: domain $DOMAIN has no A record pointing at this VPS yet."
-    echo "Installing Belka in IP mode (tlswrap :8443); when DNS is ready,""
+    echo "Installing Belka in IP mode (tlswrap :8443); when DNS is ready,"
     echo "re-run the installer with the domain — it will add Caddy and HTTPS on 443."
     want_domain=0
 fi
