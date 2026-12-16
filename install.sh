@@ -104,7 +104,7 @@ fi
 
 # APK для самообновления Android (/updates/android): сервер сам отдаёт свежую версию.
 if [ -f "$staged/belka.apk" ]; then
-	install -d -m 700 /var/lib/belka-clearnet/updates
+	install -d -m 755 /var/lib/belka-clearnet/updates
 	install -m 644 "$staged/belka.apk" /var/lib/belka-clearnet/updates/belka.apk
 	if [ -f "$staged/android-latest.json" ]; then
 		install -m 644 "$staged/android-latest.json" /var/lib/belka-clearnet/updates/android-latest.json
