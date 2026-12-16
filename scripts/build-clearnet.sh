@@ -96,8 +96,15 @@ echo "==> belka (Clearnet: фича watch включена)"
 	cargo build --release --target "$TARGET"
 )
 cp "$HERE/belka-0.1.0/target/$TARGET/release/belka" "$STAGE/belka"
-cp "$HERE/deploy/install.sh" "$HERE/deploy/belka-clearnet.service" "$STAGE/"
-chmod 755 "$STAGE/belka"
+
+echo "==> tlswrap (HTTPS-фронт для IP-режима на :8443)"
+(
+	cd "$HERE/tlswrap"
+	cargo build --release --target "$TARGET"
+)
+cp "$HERE/tlswrap/target/$TARGET/release/tlswrap" "$STAGE/tlswrap"
+cp "$HERE/deploy/install.sh" "$HERE/deploy/belka-clearnet.service" "$HERE/deploy/belka-clearnet-tlswrap.service" "$STAGE/"
+chmod 755 "$STAGE/belka" "$STAGE/tlswrap"
 
 echo "==> Android APK для /updates/android"
 if [ -n "${BELKA_APK_FILE:-}" ] && [ -f "$BELKA_APK_FILE" ]; then

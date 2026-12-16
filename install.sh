@@ -2,13 +2,17 @@
 # Belka Clearnet на чистый VPS одной командой:
 #
 #   curl -fsSL https://raw.githubusercontent.com/<checklist2012>/belka-clearnet/main/install.sh | sh -s -- chat.example.org
+#   curl -fsSL https://raw.githubusercontent.com/<checklist2012>/belka-clearnet/main/install.sh | sh
 #
+# Всё ставит сам и ни о чём не спрашивает. Режимы HTTPS (BELKA_MODE=auto|domain|ip):
+#   domain — Caddy + Let's Encrypt на 443 по домену (аргумент, BELKA_DOMAIN или автоопределение);
+#   ip     — tlswrap на 8443, сертификат выпускает установщик сам под IP этого VPS.
 # Домен можно также задать env: BELKA_DOMAIN=chat.example.org sh install.sh
-# Зависимости (curl, ca-certificates, caddy, openssl) ставит сам через apt.
-# Нужен только root на Debian/Ubuntu x86_64 и DNS A-запись домена на этот VPS.
+# Зависимости (curl, ca-certificates, openssl, при нужде caddy) ставит сам через apt.
+# Нужен только root на Debian/Ubuntu x86_64.
 #
 # Настройка без правок файла: BELKA_REPO=owner/belka-clearnet,
-# BELKA_RELEASE=v1.2.3 (по умолчанию latest).
+# BELKA_RELEASE=v1.2.3 (по умолчанию latest), BELKA_MODE=ip|domain|auto.
 set -eu
 
 # Владелец репозитория: замени checklist2012 на свой GitHub-аккаунт при первом запуске.
@@ -37,7 +41,9 @@ if [ -z "$DOMAIN" ] && [ -t 0 ]; then
 	printf 'Домен Belka (например, chat.example.org): '
 	read -r DOMAIN
 fi
-[ -n "$DOMAIN" ] || fail "Не удалось определить домен автоматически. Задай явно: BELKA_DOMAIN=chat.example.org sh install.sh (или аргументом)."
+if [ -z "$DOMAIN" ]; then
+	echo "Домен не определился — поставлю Belka в IP-режиме: HTTPS на :8443 (tlswrap), сертификат установщик выпустит сам."
+fi
 case "$(uname -m)" in
 	x86_64) ;;
 	*) fail "Нужен x86_64 VPS, у тебя: $(uname -m)" ;;
@@ -52,6 +58,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 command -v curl >/dev/null 2>&1 || { apt-get update && apt-get install -y --no-install-recommends curl ca-certificates; }
+command -v openssl >/dev/null 2>&1 || apt-get install -y --no-install-recommends openssl || true
 command -v tar >/dev/null 2>&1 || apt-get install -y --no-install-recommends tar
 
 work=$(mktemp -d)
@@ -87,8 +94,13 @@ tar -xzf "$tarball" -C "$work"
 staged="$work/belka-clearnet-ubuntu24-x86_64"
 [ -f "$staged/belka" ] && [ -f "$staged/install.sh" ] || fail "В пакете нет belka/install.sh — архив повреждён?"
 
-echo "==> установка Belka для $DOMAIN"
-sh "$staged/install.sh" "$DOMAIN"
+if [ -n "$DOMAIN" ]; then
+	echo "==> установка Belka для $DOMAIN"
+	sh "$staged/install.sh" "$DOMAIN"
+else
+	echo "==> установка Belka (IP-режим, tlswrap :8443)"
+	BELKA_DOMAIN="" sh "$staged/install.sh"
+fi
 
 # APK для самообновления Android (/updates/android): сервер сам отдаёт свежую версию.
 if [ -f "$staged/belka.apk" ]; then
@@ -101,4 +113,4 @@ if [ -f "$staged/belka.apk" ]; then
 	echo "Android APK для обновлений установлен в /var/lib/belka-clearnet/updates/"
 fi
 
-echo "Готово: https://$DOMAIN/ (код первого администратора: sudo cat /etc/belka-clearnet/env)"
+echo "Готово. Адрес(а) и код первого администратора напечатаны установщиком выше."
