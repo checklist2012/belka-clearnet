@@ -19,11 +19,40 @@ set -eu
 BELKA_REPO="${BELKA_REPO:-checklist2012/belka-clearnet}"
 BELKA_RELEASE="${BELKA_RELEASE:-latest}"
 DOMAIN="${1:-${BELKA_DOMAIN:-}}"
+
+# Interactive menu (Zapret-Manager style) when a terminal is present.
+# Choices: 1) domain + Caddy (443)  2) IP + self-signed tlswrap (8443)
+#          3) force tlswrap on 8443 even if a domain was detected  0) auto
+# Skipped automatically when there is no terminal (updater / pipes).
+if [ -z "${BELKA_MODE:-}" ] && [ "${BELKA_MENU:-1}" != 0 ] && { [ -t 0 ] || [ -e /dev/tty ]; }; then
+    {
+        printf '\n\033[1;36m  BELKA INSTALLER\033[0m\n'
+        printf '  Pick the HTTPS mode:\n\n'
+        printf '  \033[1;33m1)\033[0m Domain + Caddy — free Let'\''s Encrypt certificate on 443\n'
+        printf '  \033[1;33m2)\033[0m IP only — self-signed certificate on 8443 (tlswrap)\n'
+        printf '  \033[1;33m3)\033[0m IP only — force tlswrap on 8443 even if a domain is detected\n'
+        printf '  \033[1;33m0)\033[0m Auto — decide for me (default)\n\n'
+        printf '  Choice [0]: '
+    } >/dev/tty 2>/dev/null || true
+    choice=""
+    read -r choice </dev/tty 2>/dev/null || choice=""
+    case "$choice" in
+        1)
+            BELKA_MODE=domain; export BELKA_MODE
+            if [ -z "$DOMAIN" ]; then
+                printf '  Domain (e.g. chat.example.org): ' >/dev/tty 2>/dev/null || true
+                read -r DOMAIN </dev/tty 2>/dev/null || DOMAIN=""
+            fi
+            ;;
+        2|3) BELKA_MODE=ip; export BELKA_MODE ;;
+    esac
+fi
+
 PKG=belka-clearnet-x86_64.tar.gz
 
-fail() { echo "Ошибка: $*" >&2; exit 1; }
+fail() { echo "Error: $*" >&2; exit 1; }
 
-[ "$(id -u)" = 0 ] || fail "Запусти от root (sudo sh install.sh ...)."
+[ "$(id -u)" = 0 ] || fail "Run as root (sudo sh install.sh ...)."
 # Домен без вопросов: FQDN этого хоста → обратный DNS основного IP → только
 # если не определился и есть терминал — спросим; без терминала упадём честно.
 if [ -z "$DOMAIN" ]; then
@@ -38,21 +67,21 @@ if [ -z "$DOMAIN" ]; then
 	fi
 fi
 if [ -z "$DOMAIN" ] && [ -t 0 ]; then
-	printf 'Домен Belka (например, chat.example.org): '
+	printf 'Belka domain (e.g. chat.example.org): '
 	read -r DOMAIN
 fi
 if [ -z "$DOMAIN" ]; then
-	echo "Домен не определился — поставлю Belka в IP-режиме: HTTPS на :8443 (tlswrap), сертификат установщик выпустит сам."
+	echo "Domain not detected — installing in IP mode: HTTPS on :8443 (tlswrap), the installer generates the certificate itself."
 fi
 case "$(uname -m)" in
 	x86_64) ;;
-	*) fail "Нужен x86_64 VPS, у тебя: $(uname -m)" ;;
+	*) fail "An x86_64 VPS is required, you have: $(uname -m)" ;;
 esac
 if [ -r /etc/os-release ]; then
 	. /etc/os-release
 	case "${ID:-} ${ID_LIKE:-}" in
 		*debian*|*ubuntu*) ;;
-		*) fail "Нужен Debian/Ubuntu (у тебя: ${ID:-неизвестно})." ;;
+		*) fail "Debian/Ubuntu is required (you have: ${ID:-unknown})." ;;
 	esac
 fi
 
@@ -70,7 +99,7 @@ for cand in "$(dirname -- "$0")/$PKG" "./$PKG"; do
 	if [ -f "$cand" ]; then tarball=$cand; break; fi
 done
 if [ -z "$tarball" ]; then
-	echo "==> релиз $BELKA_REPO ($BELKA_RELEASE): $PKG"
+	echo "==> release $BELKA_REPO ($BELKA_RELEASE): $PKG"
 	if [ "$BELKA_RELEASE" = latest ]; then
 		API="https://api.github.com/repos/$BELKA_REPO/releases/latest"
 	else
@@ -86,19 +115,19 @@ if [ -z "$tarball" ]; then
 		fi
 	fi
 	tarball="$work/$PKG"
-	curl -fsSL "$url" -o "$tarball" || fail "Не удалось скачать $url (релиз опубликован?)"
+	curl -fsSL "$url" -o "$tarball" || fail "Failed to download $url (is the release published?)"
 fi
 
-echo "==> распаковываю $tarball"
+echo "==> unpacking $tarball"
 tar -xzf "$tarball" -C "$work"
 staged="$work/belka-clearnet-ubuntu24-x86_64"
-[ -f "$staged/belka" ] && [ -f "$staged/install.sh" ] || fail "В пакете нет belka/install.sh — архив повреждён?"
+[ -f "$staged/belka" ] && [ -f "$staged/install.sh" ] || fail "The package has no belka/install.sh — corrupted archive?"
 
 if [ -n "$DOMAIN" ]; then
-	echo "==> установка Belka для $DOMAIN"
+	echo "==> installing Belka for $DOMAIN"
 	sh "$staged/install.sh" "$DOMAIN"
 else
-	echo "==> установка Belka (IP-режим, tlswrap :8443)"
+	echo "==> installing Belka (IP mode, tlswrap :8443)"
 	BELKA_DOMAIN="" sh "$staged/install.sh"
 fi
 
@@ -110,7 +139,7 @@ if [ -f "$staged/belka.apk" ]; then
 		install -m 644 "$staged/android-latest.json" /var/lib/belka-clearnet/updates/android-latest.json
 	fi
 	systemctl restart belka-clearnet.service || true
-	echo "Android APK для обновлений установлен в /var/lib/belka-clearnet/updates/"
+	echo "Android APK for updates installed to /var/lib/belka-clearnet/updates/"
 fi
 
-echo "Готово. Адрес(а) и код первого администратора напечатаны установщиком выше."
+echo "Done. The address and first-administrator code are printed by the installer above."

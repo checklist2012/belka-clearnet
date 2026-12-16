@@ -56,9 +56,10 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;text-align:center}
 
   <section>
     <h2>Серверы Belka</h2>
-    <p class="muted">Актуальный список инстансов. В Android этот же список
-    (<code>instances.json</code> в репозитории) показывается при выборе сервера —
-    админы добавляют инстансы одной строкой в файле. В веб-версии открой
+    <p class="muted">Актуальный список инстансов из репозиториев belka-clearnet
+    и belka-yggdrasil. В Android этот же список показывается при выборе сервера —
+    админы добавляют инстансы просто ссылками через запятую в файле
+    <code>instances.json</code> своего репозитория. В веб-версии открой
     адрес инстанса прямо в браузере.</p>
     <div class="inst" id="instances"><span class="muted">Загружаем…</span></div>
   </section>
@@ -84,12 +85,34 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;text-align:center}
 <script>
 (function () {
   var box = document.getElementById('instances');
-  var url = 'https://raw.githubusercontent.com/checklist2012/belka-android/main/instances.json';
-  fetch(url).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-    .then(function (data) {
-      var all = []
-        .concat((data.clearnet || []).map(function (i) { return { name: i.name, url: i.url, kind: 'Clearnet' }; }))
-        .concat((data.ygg || []).map(function (i) { return { name: i.name, url: i.url, kind: 'Yggdrasil' }; }));
+  var urls = [
+    'https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/instances.json',
+    'https://raw.githubusercontent.com/checklist2012/belka-yggdrasil/main/instances.json',
+    'https://raw.githubusercontent.com/checklist2012/belka-android/main/instances.json'
+  ];
+  function expand(rows, kind, fallbackName, out, seen) {
+    (rows || []).forEach(function (i) {
+      var parts = [];
+      if (typeof i === 'string') parts = i.split(',');
+      else if (i && typeof i.url === 'string') parts = i.url.split(',');
+      parts.forEach(function (part, idx) {
+        var u = part.trim().replace(/\/+$/, '');
+        if (!u.startsWith('https://') || seen[u]) return;
+        seen[u] = 1;
+        var name = (idx === 0 && i && i.name) ? i.name : fallbackName;
+        out.push({ name: name, url: u, kind: kind });
+      });
+    });
+  }
+  Promise.all(urls.map(function (u) {
+    return fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  })).then(function (datas) {
+      var all = []; var seen = {};
+      var data = {};
+      datas.forEach(function (d) { if (!d) return;
+        expand(d.clearnet, 'Clearnet', 'Clearnet instance', all, seen);
+        expand(d.ygg, 'Yggdrasil', 'Yggdrasil instance', all, seen);
+      });
       box.textContent = '';
       if (!all.length) { box.textContent = 'Список пуст — загляни в репозиторий instances.json.'; return; }
       all.forEach(function (i) {

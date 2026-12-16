@@ -14,24 +14,53 @@
 set -eu
 
 ROOT_CHECK=$(id -u)
-[ "$ROOT_CHECK" = 0 ] || { echo "Установщик запускается от root: sudo sh install.sh ..." >&2; exit 1; }
-[ "$(uname -m)" = x86_64 ] || { echo "Установщик рассчитан на x86_64 VPS, у тебя: $(uname -m)" >&2; exit 1; }
+[ "$ROOT_CHECK" = 0 ] || { echo "Run as root: sudo sh install.sh ..." >&2; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "This installer targets x86_64 VPS, you have: $(uname -m)" >&2; exit 1; }
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-test -r "$here/belka" || { echo "В пакете нет бинарника belka — архив повреждён?" >&2; exit 1; }
-test -r "$here/belka-clearnet.service" || { echo "В пакете нет belka-clearnet.service — архив повреждён?" >&2; exit 1; }
+test -r "$here/belka" || { echo "The package has no belka binary — corrupted archive?" >&2; exit 1; }
+test -r "$here/belka-clearnet.service" || { echo "The package has no belka-clearnet.service — corrupted archive?" >&2; exit 1; }
 
 MODE="${BELKA_MODE:-auto}"
-case "$MODE" in auto|domain|ip) ;; *) echo "BELKA_MODE должен быть auto, domain или ip (у тебя: $MODE)" >&2; exit 2 ;; esac
+case "$MODE" in auto|domain|ip) ;; *) echo "BELKA_MODE must be auto, domain or ip (you set: $MODE)" >&2; exit 2 ;; esac
 
 DOMAIN="${1:-${BELKA_DOMAIN:-}}"
 case "$DOMAIN" in
     ''|*[!a-z0-9.-]*) DOMAIN="" ;;
 esac
 if [ -n "$DOMAIN" ] && ! printf '%s\n' "$DOMAIN" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$'; then
-    echo "Домен «$DOMAIN» не похож на DNS-имя — игнорирую и пробую определить сам."
+    echo "Domain '$DOMAIN' does not look like a DNS name — ignoring it and auto-detecting instead."
     DOMAIN=""
 fi
+
+# Interactive menu (Zapret-Manager style) when a terminal is present.
+# Choices: 1) domain + Caddy (443)  2) IP + self-signed tlswrap (8443)
+#          3) force tlswrap on 8443 even if a domain was detected  0) auto
+# Skipped automatically when there is no terminal (updater / pipes).
+if [ -z "${BELKA_MODE:-}" ] && [ "${BELKA_MENU:-1}" != 0 ] && { [ -t 0 ] || [ -e /dev/tty ]; }; then
+    {
+        printf '\n\033[1;36m  BELKA INSTALLER\033[0m\n'
+        printf '  Pick the HTTPS mode:\n\n'
+        printf '  \033[1;33m1)\033[0m Domain + Caddy — free Let'\''s Encrypt certificate on 443\n'
+        printf '  \033[1;33m2)\033[0m IP only — self-signed certificate on 8443 (tlswrap)\n'
+        printf '  \033[1;33m3)\033[0m IP only — force tlswrap on 8443 even if a domain is detected\n'
+        printf '  \033[1;33m0)\033[0m Auto — decide for me (default)\n\n'
+        printf '  Choice [0]: '
+    } >/dev/tty 2>/dev/null || true
+    choice=""
+    read -r choice </dev/tty 2>/dev/null || choice=""
+    case "$choice" in
+        1)
+            MODE=domain
+            if [ -z "$DOMAIN" ]; then
+                printf '  Domain (e.g. chat.example.org): ' >/dev/tty 2>/dev/null || true
+                read -r DOMAIN </dev/tty 2>/dev/null || DOMAIN=""
+            fi
+            ;;
+        2|3) MODE=ip ;;
+    esac
+fi
+
 # Домен без вопросов: FQDN хоста → обратный DNS основного IP.
 if [ -z "$DOMAIN" ]; then
     hn=$(hostname -f 2>/dev/null || true)
@@ -52,7 +81,7 @@ command -v curl >/dev/null 2>&1 || pkgs="$pkgs curl"
 command -v openssl >/dev/null 2>&1 || pkgs="$pkgs openssl"
 command -v tar >/dev/null 2>&1 || pkgs="$pkgs tar"
 if [ -n "$pkgs" ]; then
-    echo "==> ставлю пакеты:$pkgs"
+    echo "==> installing packages:$pkgs"
     apt-get update
     # shellcheck disable=SC2086
     apt-get install -y --no-install-recommends $pkgs ca-certificates
@@ -64,17 +93,17 @@ if [ "$MODE" = auto ] && [ -n "$DOMAIN" ] && getent ahostsv4 "$DOMAIN" >/dev/nul
     want_domain=1
 fi
 if [ "$want_domain" = 1 ] && [ -n "$DOMAIN" ] && ! getent ahostsv4 "$DOMAIN" >/dev/null 2>&1; then
-    echo "ВНИМАНИЕ: у домена $DOMAIN пока нет DNS-записи A на этот VPS."
-    echo "Ставлю Belka в IP-режиме (tlswrap :8443); когда DNS появится,"
-    echo "перезапусти установщик с доменом — он добавит Caddy и HTTPS на 443."
+    echo "WARNING: domain $DOMAIN has no A record pointing at this VPS yet."
+    echo "Installing Belka in IP mode (tlswrap :8443); when DNS is ready,""
+    echo "re-run the installer with the domain — it will add Caddy and HTTPS on 443."
     want_domain=0
 fi
 if [ "$want_domain" = 1 ] && ! command -v caddy >/dev/null 2>&1; then
-    echo "==> ставлю Caddy для доменного режима"
+    echo "==> installing Caddy for domain mode"
     apt-get install -y --no-install-recommends caddy || true
 fi
 if [ "$want_domain" = 1 ] && ! command -v caddy >/dev/null 2>&1; then
-    echo "ВНИМАНИЕ: Caddy поставить не удалось — ставлю Belka в IP-режиме (tlswrap :8443)."
+    echo "WARNING: could not install Caddy — falling back to IP mode (tlswrap :8443)."
     want_domain=0
 fi
 
@@ -88,7 +117,7 @@ if [ ! -e "$envfile" ]; then
     umask 077
     code=$(openssl rand -hex 24)
     printf 'BELKA_BOOTSTRAP_CODE=%s\n' "$code" > "$envfile"
-    echo "==> код первого администратора сгенерирован и записан в $envfile"
+    echo "==> first-administrator code generated and written to $envfile"
 fi
 install -m 755 "$here/belka" /usr/local/lib/belka-clearnet/.belka-install
 mv -f /usr/local/lib/belka-clearnet/.belka-install /usr/local/lib/belka-clearnet/belka
@@ -116,11 +145,11 @@ fi
 
 # --- Ветка HTTPS ---------------------------------------------------------------
 if [ "$want_domain" = 1 ]; then
-    echo "==> режим: домен $DOMAIN (Caddy, HTTPS 443, сертификат Let's Encrypt)"
+    echo "==> mode: domain $DOMAIN (Caddy, HTTPS 443, Let's Encrypt certificate)"
     config=/etc/caddy/Caddyfile
     site=/etc/caddy/belka-clearnet.caddy
     import="import $site"
-    test -f "$config" || { echo "Нет $config — Caddy установлен не полностью. Ставлю IP-режим." >&2; want_domain=0; }
+    test -f "$config" || { echo "No $config — Caddy is not fully installed. Falling back to IP mode." >&2; want_domain=0; }
 fi
 
 if [ "$want_domain" = 1 ]; then
@@ -149,11 +178,11 @@ EOF
     fi
     systemctl enable caddy.service >/dev/null 2>&1 || true
     systemctl reload-or-restart caddy.service
-    printf '\nBelka готова: https://%s/\n' "$DOMAIN"
+    printf '\nBelka is ready: https://%s/\n' "$DOMAIN"
 else
-    echo "==> режим: IP (tlswrap, HTTPS :8443, сертификат выпускает установщик)"
-    test -r "$here/tlswrap" || { echo "В пакете нет бинарника tlswrap — IP-режим невозможен, нужен пакет с tlswrap (свежий релиз)." >&2; exit 1; }
-    test -r "$here/belka-clearnet-tlswrap.service" || { echo "В пакете нет belka-clearnet-tlswrap.service — архив повреждён?" >&2; exit 1; }
+    echo "==> mode: IP (tlswrap, HTTPS :8443, certificate generated by the installer)"
+    test -r "$here/tlswrap" || { echo "The package has no tlswrap binary — IP mode needs a package with tlswrap (fresh release)." >&2; exit 1; }
+    test -r "$here/belka-clearnet-tlswrap.service" || { echo "The package has no belka-clearnet-tlswrap.service — corrupted archive?" >&2; exit 1; }
 
     tls_dir=/etc/belka-clearnet/tls
     hosts="localhost,127.0.0.1"
@@ -163,10 +192,10 @@ else
     [ -n "$hn" ] && hosts="$hosts,$hn"
     if [ ! -s "$tls_dir/server.crt" ] || [ "${BELKA_CLEAN_TLS:-0}" = 1 ]; then
         install -d -m 700 "$tls_dir"
-        echo "==> выпускаю сертификат для: $hosts"
+        echo "==> issuing certificate for: $hosts"
         "$here/tlswrap" -dir "$tls_dir" -init-hosts "$hosts"
     else
-        echo "==> сертификат уже есть в $tls_dir (перевыпуск: BELKA_CLEAN_TLS=1)"
+        echo "==> certificate already exists in $tls_dir (re-issue: BELKA_CLEAN_TLS=1)"
     fi
     install -m 755 "$here/tlswrap" /usr/local/lib/belka-clearnet/.tlswrap-install
     mv -f /usr/local/lib/belka-clearnet/.tlswrap-install /usr/local/lib/belka-clearnet/tlswrap
@@ -177,12 +206,12 @@ else
 
     # Файрвол не блокируем сами себе путь: если ufw включён — открыть 8443.
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
-        ufw allow 8443/tcp >/dev/null 2>&1 && echo "==> ufw: порт 8443 открыт" || echo "ВНИМАНИЕ: ufw включён — открой порт 8443/tcp вручную (ufw allow 8443/tcp)."
+        ufw allow 8443/tcp >/dev/null 2>&1 && echo "==> ufw: port 8443 allowed" || echo "WARNING: ufw is active — open port 8443/tcp manually (ufw allow 8443/tcp)."
     fi
 
-    printf '\nBelka готова: https://%s:8443/\n' "${PUBIP:-IP_СЕРВЕРА}"
-    printf 'Сертификат (CA): %s/ca.crt — скопируй на устройства и доверь ему, иначе браузер будет ругаться на самоподписанный сертификат.\n' "$tls_dir"
+    printf '\nBelka is ready: https://%s:8443/\n' "${PUBIP:-SERVER_IP}"
+    printf 'Certificate (CA): %s/ca.crt — copy it to your devices and trust it so the browser padlock turns green instead of the red shield. Optional: Belka works without it too.\n' "$tls_dir"
 fi
 
-printf 'Код первого администратора: sudo cat %s\n' "$envfile"
-printf 'Проверка: systemctl status belka-clearnet --no-pager\n'
+printf 'First administrator code: sudo cat %s\n' "$envfile"
+printf 'Check: systemctl status belka-clearnet --no-pager\n'

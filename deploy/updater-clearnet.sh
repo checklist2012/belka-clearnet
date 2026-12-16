@@ -46,7 +46,7 @@ url=$(fetch "$API" 2>/dev/null | grep -o "\"browser_download_url\": \"[^\"]*$ASS
 fetch "$url" > "$work/$ASSET"
 tar -xzf "$work/$ASSET" -C "$work"
 staged="$work/belka-clearnet-ubuntu24-x86_64"
-[ -f "$staged/install.sh" ] || { echo "belka-updater: в тарболе нет install.sh" >&2; exit 1; }
+[ -f "$staged/install.sh" ] || { echo "belka-updater: no install.sh in the tarball" >&2; exit 1; }
 
 domain=$(cat "$DOMAIN_FILE" 2>/dev/null || echo "")
 if [ -n "$domain" ]; then
@@ -61,4 +61,4 @@ if [ -f "$staged/belka.apk" ]; then
 fi
 printf '%s' "$latest" > "$VERSION_FILE.tmp" && mv "$VERSION_FILE.tmp" "$VERSION_FILE"
 systemctl restart belka-clearnet.service || true
-echo "Belka обновлена до $latest"
+echo "Belka updated to $latest"
