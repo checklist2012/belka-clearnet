@@ -17,6 +17,8 @@
   <img src="https://img.shields.io/badge/platform-VPS%20%2F%20OpenWrt%20%2F%20Android-718096?style=flat-square" alt="Platforms">
 </p>
 
+<p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a> · <a href="README.zh.md">中文</a> · <a href="README.hi.md">हिन्दी</a></p>
+
 > **Не получается установить вручную?** Просто попросите своего ИИ-агента выполнить установку по этому README.
 > Документ специально написан как буквальная инструкция: команды, ожидаемые результаты и проверки идут по шагам —
 > агент должен понять, что делать, и довести установку до рабочего сайта.
