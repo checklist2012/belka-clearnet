@@ -1,0 +1,8 @@
+[Unit]
+Description=Belka Clearnet auto-update from GitHub releases
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/belka-clearnet/updater.sh

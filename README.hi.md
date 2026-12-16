@@ -343,6 +343,10 @@ IP-मोड फ़्रंट: `deploy/belka-clearnet-tlswrap.service`।
 [belka-yggdrasil](https://github.com/checklist2012/belka-yggdrasil) में है,
 Android क्लाइंट [belka-android](https://github.com/checklist2012/belka-android) में।
 
+## इंस्टेंस: अपना सर्वर चयन सूची में कैसे जोड़ें
+
+सर्वर स्वयं को पहले से `GET /instances.json` में देता है। अतिरिक्त सर्वर तीन तरीकों से जोड़ सकते हैं (पूरा गाइड belka-android रिपॉज़िटरी में है): अपने रिपॉज़िटरी की रूट `instances.json` में एक पंक्ति (Clearnet — belka-clearnet; Ygg — belka-yggdrasil; हर क्लाइंट देखता है; सर्वर स्टार्टअप पर और रोज़ सिंक करता है); सर्वर डेटा निर्देशिका की `instances.json` फ़ाइल (VPS: `/var/lib/belka-clearnet/`; राउटर: `/etc/belka/data/`; पहले स्टार्ट पर स्वतः बनती है, GitHub सूची के साथ मिलती है और हर अनुरोध पर दोबारा पढ़ी जाती है); या फ़ोन पर मैन्युअल रूप से जोड़ना। फ़ॉर्मेट: `{"name": "...", "url": "https://..."}`; Ygg के लिए `https://[IPv6]:8443` वर्ग कोष्ठकों में।
+
 ## रिपॉज़िटरी मानचित्र (AI एजेंट के लिए)
 
 - `belka-0.1.0/src/main.rs` — सर्वर: प्रमाणीकरण, संदेश (E2E), कॉल/सिग्नलिंग,
@@ -368,4 +372,4 @@ Android क्लाइंट [belka-android](https://github.com/checklist2012/b
 
 ## लाइसेंस
 
-प्रकाशन के समय यहाँ अपनी पसंद की LICENSE फ़ाइल जोड़ें।
+MIT — रिपॉज़िटरी रूट में `LICENSE` फ़ाइल देखें।

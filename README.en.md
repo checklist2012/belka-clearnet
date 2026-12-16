@@ -353,8 +353,8 @@ the Android client is
 
 The server already serves itself at `GET /instances.json`. Extra servers can be added
 three ways (full guide in the belka-android repository, "How to add your instance"):
-a line in the GitHub `instances.json` of belka-android (every client sees it; servers
-pull it at startup and daily); the `instances.json` file in the server's data
+a line in the `instances.json` of its own repository (Clearnet — belka-clearnet,
+Ygg — belka-yggdrasil; every client sees it; servers pull it at startup and daily); the `instances.json` file in the server's data
 directory (VPS: `/var/lib/belka-clearnet/`, router: `/etc/belka/data/`; created
 automatically at first start, extra addresses are merged with the GitHub list and
 re-read on every request); and adding an address manually on the phone.
@@ -387,4 +387,4 @@ in square brackets.
 
 ## License
 
-Add a LICENSE file of your choice here when publishing the repository.
+MIT — see the `LICENSE` file at the repository root.

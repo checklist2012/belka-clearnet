@@ -320,6 +320,11 @@ IP 模式前端：`deploy/belka-clearnet-tlswrap.service`。
 Android 客户端在
 [belka-android](https://github.com/checklist2012/belka-android)。
 
+## 实例：如何把自己的服务器加入选择列表
+
+服务器已经在 `GET /instances.json` 中提供自身。额外服务器有三种加法（完整指南在 belka-android 仓库）：
+在自己仓库根目录的 `instances.json` 里加一行（Clearnet——belka-clearnet；Ygg——belka-yggdrasil；所有客户端可见，服务器启动时和每天同步）；或写进服务器数据目录的 `instances.json`（VPS：`/var/lib/belka-clearnet/`；路由器：`/etc/belka/data/`；首次启动自动创建，与 GitHub 列表合并，每次请求重新读取）；或在手机上手动添加。格式：`{"name": "...", "url": "https://..."}`；Ygg 用 `https://[IPv6]:8443`（方括号）。
+
 ## 仓库地图（供 AI 助手）
 
 - `belka-0.1.0/src/main.rs`——服务器：认证、消息（E2E）、通话/信令、
@@ -345,4 +350,4 @@ Android 客户端在
 
 ## 许可证
 
-发布仓库时请在此添加您选择的 LICENSE 文件。
+MIT——见仓库根目录的 `LICENSE` 文件。

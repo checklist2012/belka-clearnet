@@ -98,6 +98,22 @@ systemctl daemon-reload
 systemctl enable belka-clearnet.service >/dev/null 2>&1 || true
 systemctl restart belka-clearnet.service
 
+# Автообновление с GitHub: скрипт + systemd timer (ежедневно). Включается и
+# выключается настройкой в админке Belka (auto-update в каталоге данных).
+if [ -f "$here/updater-clearnet.sh" ]; then
+    install -m 755 "$here/updater-clearnet.sh" /usr/local/lib/belka-clearnet/updater.sh
+    install -m 644 "$here/belka-updater.service" /etc/systemd/system/belka-updater.service
+    install -m 644 "$here/belka-updater.timer" /etc/systemd/system/belka-updater.timer
+    systemctl daemon-reload
+    systemctl enable --now belka-updater.timer >/dev/null 2>&1 || true
+fi
+# Маркеры версии/домена для updater-а: версию берём из android-latest.json пакета.
+if [ -f "$here/android-latest.json" ]; then
+    ver=$(grep -o '"versionName":"[^"]*"' "$here/android-latest.json" | head -1 | cut -d'"' -f4 || true)
+    [ -n "$ver" ] && printf 'v%s' "$ver" > /etc/belka-clearnet/version
+fi
+[ -n "$DOMAIN" ] && printf '%s' "$DOMAIN" > /etc/belka-clearnet/domain || true
+
 # --- Ветка HTTPS ---------------------------------------------------------------
 if [ "$want_domain" = 1 ]; then
     echo "==> режим: домен $DOMAIN (Caddy, HTTPS 443, сертификат Let's Encrypt)"
