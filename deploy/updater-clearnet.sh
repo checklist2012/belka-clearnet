@@ -7,8 +7,8 @@
 #
 # Для приватного репозитория релизов нужен токен: положи fine-grained PAT
 # (доступ только к этому репозиторию, Contents: Read-only) в
-# /etc/belka-clearnet/github-token (chmod 600). Без токена для публичных
-# форков работает без него.
+# /etc/belka-clearnet/github-token (chmod 600). Для публичного репозитория
+# токен не нужен; для приватного — обязателен.
 set -eu
 
 DATA_DIR="${BELKA_DATA_DIR:-/var/lib/belka-clearnet}"
@@ -20,10 +20,6 @@ ASSET=belka-clearnet-x86_64.tar.gz
 
 if [ "${BELKA_AUTOUPDATE:-1}" = 0 ]; then exit 0; fi
 if [ "$(cat "$DATA_DIR/auto-update" 2>/dev/null || echo 1)" = 0 ]; then exit 0; fi
-if [ ! -r "$TOKEN_FILE" ]; then
-    echo "belka-updater: no GitHub token at $TOKEN_FILE — private release cannot be read" >&2
-    exit 0
-fi
 
 fetch() {
     if command -v curl >/dev/null 2>&1; then

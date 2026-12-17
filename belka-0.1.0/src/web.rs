@@ -117,7 +117,8 @@ pub async fn redirect_listener(addr: &str, https_port: u16) -> std::io::Result<(
                 return StatusCode::BAD_REQUEST.into_response();
             }
             let path = uri.path_and_query().map_or("/", |path| path.as_str());
-            Redirect::permanent(&format!("https://{}:{https_port}{path}", host.host()))
+            let safe_path = path.replace('"', "%22").replace('<', "%3C").replace('>', "%3E");
+                Redirect::permanent(&format!("https://{}:{https_port}{safe_path}", host.host()))
                 .into_response()
         },
     ));

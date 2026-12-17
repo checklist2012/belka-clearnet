@@ -117,8 +117,9 @@ where classic WebRTC cannot punch through NAT/firewalls — including the
 Yggdrasil mesh network.
 
 Set `BELKA_MEDIA_TRANSPORT=webrtc` and clients switch to classic **WebRTC
-peer-to-peer** (the server then hands out ICE servers: a public STUN plus its
-built-in TURN relay for hard NATs). Signaling is WebSocket in both modes.
+peer-to-peer** (ICE servers are handed out only when `BELKA_ICE_SERVERS` /
+`BELKA_TURN_BIND` is set; the VPS has none by default). Signaling is WebSocket
+in both modes.
 Browsers without AudioWorklet fall back to the WebRTC path automatically.
 
 ### Watch-together (this build only)
@@ -200,7 +201,7 @@ Breakdown: `curl -fsSL …` downloads the installer script from GitHub;
 `| sh -s -- domain` runs it with the domain as an argument. Without a domain
 the installer tries to detect it itself (host FQDN → reverse DNS of the primary
 IP); detected and DNS already points at the VPS → domain mode, otherwise → IP
-mode on 8443. The script asks no questions and waits for nothing.
+mode on 8443. With a terminal it asks one question — the HTTPS mode; without a terminal it runs unattended.
 
 ### Step 3. Wait for the installer to finish
 
@@ -276,10 +277,12 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 A specific version instead of the freshest — env before the command:
-`export BELKA_RELEASE=v2.30` then the same command (export first, because
+`export BELKA_RELEASE=v2.37` then the same command (export first, because
 `VAR=x curl … | sh` would only apply the variable to `curl`).
 
-The installer also sets up a daily GitHub auto-updater (a systemd timer on the VPS, cron on the router): new releases are pulled and installed automatically. Turn it off with the "Server auto-update from GitHub" checkbox in the admin settings; for a private repository provide a token in `/etc/belka-clearnet/github-token` (VPS) or `/etc/belka/github-token` (router).
+The installer also sets up a daily GitHub auto-updater (a systemd timer on the VPS, cron on the router): new releases are pulled and installed automatically. Turn it off with the "Server auto-update from GitHub" checkbox in the admin settings.
+
+The updater reads its setting from the data directory (`auto-update`): `0` disables it. A private repository needs a fine-grained PAT (this repo only, Contents: Read-only): put it in `/etc/belka-clearnet/github-token` (VPS) or `/etc/belka/github-token` (router), mode 600, for auto-update; the admin force-check button reads `<data>/github-token` or the `BELKA_GITHUB_TOKEN` env var. Without a token a private repo is skipped; the reason is in `journalctl -u belka-updater` (VPS) or `/tmp/belka-updater.log` (router). The force-check button ignores the 1-hour response cache.
 
 ## Manual installation from sources
 
@@ -361,7 +364,7 @@ a line in the `instances.json` of its own repository (Clearnet — belka-clearne
 Ygg — belka-yggdrasil; every client sees it; servers pull it at startup and daily); the `instances.json` file in the server's data
 directory (VPS: `/var/lib/belka-clearnet/`, router: `/etc/belka/data/`; created
 automatically at first start, extra addresses are merged with the GitHub list and
-re-read on every request); and adding an address manually on the phone.
+file changes invalidate the cache automatically (no restart needed)); and adding an address manually on the phone.
 Format: `{"name": "...", "url": "https://..."}`; for Ygg — `https://[IPv6]:8443`
 in square brackets.
 

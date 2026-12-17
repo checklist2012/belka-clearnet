@@ -31,7 +31,7 @@ Belka 能做什么，然后再讲架构和自部署安装脚本。
 ## 功能
 - **四语言界面**——俄语、英语、中文、印地语；语言随系统区域自动选择，也可在设置中手动切换。
 - **管理员限额与清理**——Belka 管理员可设置实例限额（消息长度、聊天消息数上限、频道、语音、群组）、开关每周自动清理，并可立即清空所有消息；Android 中同样可用。
-- **WebRTC（实验性）**——管理员在设置中勾选一次即可为所有客户端启用 P2P 媒体；不支持 WebRTC 的客户端自动继续使用 websocket 中继，Android 目前始终走中继。
+- **WebRTC（实验性）**——管理员在设置中勾选一次即可为所有客户端启用 P2P 媒体；不支持 WebRTC 的客户端自动继续使用 websocket 中继，失败时自动回退 websocket 中继。
 - **服务器自动更新**：VPS 与路由器每天检查 GitHub 并自动安装新版本；管理员会看到更新提醒，并可点击「立即检查 GitHub 更新」。
 
 - **服务器、频道与私聊**——与 Discord 类似：文字频道、语音房、带权限的角色
@@ -110,8 +110,7 @@ Belka 能做什么，然后再讲架构和自部署安装脚本。
 Yggdrasil 网状网络内部。
 
 设置 `BELKA_MEDIA_TRANSPORT=webrtc` 后，客户端切换到经典的
-**WebRTC 点对点**连接（服务器此时提供 ICE 服务器：公共 STUN 加内置 TURN
-中继，应对复杂 NAT）。两种模式的信令都是 WebSocket。缺少 AudioWorklet 的
+**WebRTC 点对点**连接（仅在设置 `BELKA_ICE_SERVERS`/`BELKA_TURN_BIND` 时才提供 ICE 服务器；VPS 默认没有）。两种模式的信令都是 WebSocket。缺少 AudioWorklet 的
 浏览器会自动回退到 WebRTC 路径。
 
 ### 共同观看（仅本构建）
@@ -251,7 +250,7 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 指定具体版本（而非最新版）——在命令前 export：
-`export BELKA_RELEASE=v2.30` 后执行同一命令（必须先 export，因为
+`export BELKA_RELEASE=v2.37` 后执行同一命令（必须先 export，因为
 `VAR=x curl … | sh` 只会把变量作用于 `curl`）。
 
 ## 从源码手动安装
@@ -325,7 +324,7 @@ Android 客户端在
 ## 实例：如何把自己的服务器加入选择列表
 
 服务器已经在 `GET /instances.json` 中提供自身。额外服务器有三种加法（完整指南在 belka-android 仓库）：
-在自己仓库根目录的 `instances.json` 里加一行（Clearnet——belka-clearnet；Ygg——belka-yggdrasil；所有客户端可见，服务器启动时和每天同步）；或写进服务器数据目录的 `instances.json`（VPS：`/var/lib/belka-clearnet/`；路由器：`/etc/belka/data/`；首次启动自动创建，与 GitHub 列表合并，每次请求重新读取）；或在手机上手动添加。格式：`{"name": "...", "url": "https://..."}`；Ygg 用 `https://[IPv6]:8443`（方括号）。
+在自己仓库根目录的 `instances.json` 里加一行（Clearnet——belka-clearnet；Ygg——belka-yggdrasil；所有客户端可见，服务器启动时和每天同步）；或写进服务器数据目录的 `instances.json`（VPS：`/var/lib/belka-clearnet/`；路由器：`/etc/belka/data/`；首次启动自动创建，与 GitHub 列表合并，文件变化会自动使缓存失效，无需重启）；或在手机上手动添加。格式：`{"name": "...", "url": "https://..."}`；Ygg 用 `https://[IPv6]:8443`（方括号）。
 
 ## 仓库地图（供 AI 助手）
 

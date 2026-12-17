@@ -137,9 +137,14 @@ if [ -f "$here/updater-clearnet.sh" ]; then
     systemctl enable --now belka-updater.timer >/dev/null 2>&1 || true
 fi
 # Маркеры версии/домена для updater-а: версию берём из android-latest.json пакета.
-if [ -f "$here/android-latest.json" ]; then
-    ver=$(grep -o '"versionName":"[^"]*"' "$here/android-latest.json" | head -1 | cut -d'"' -f4 || true)
-    [ -n "$ver" ] && printf 'v%s' "$ver" > /etc/belka-clearnet/version
+if [ -f "$here/version.txt" ]; then
+	ver=$(cat "$here/version.txt")
+else
+	ver=$(grep -o '"versionName"[[:space:]]*:[[:space:]]*"[^"]*"' "$here/android-latest.json" 2>/dev/null | head -1 | cut -d'"' -f4 || true)
+fi
+if [ -n "$ver" ]; then
+	mkdir -p "$(dirname /etc/belka-clearnet/version)"
+	printf 'v%s' "$ver" > /etc/belka-clearnet/version
 fi
 [ -n "$DOMAIN" ] && printf '%s' "$DOMAIN" > /etc/belka-clearnet/domain || true
 
