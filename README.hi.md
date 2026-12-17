@@ -272,7 +272,7 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 सबसे ताज़ा के बजाय कोई विशिष्ट संस्करण — कमांड से पहले env:
-`export BELKA_RELEASE=v2.37` फिर वही कमांड (पहले export करें, क्योंकि
+`export BELKA_RELEASE=v2.38` फिर वही कमांड (पहले export करें, क्योंकि
 `VAR=x curl … | sh` चर केवल `curl` पर लागू करेगा)।
 
 ## स्रोतों से मैन्युअल स्थापना

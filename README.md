@@ -276,9 +276,9 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 Конкретная версия вместо самой свежей — env перед командой:
-`BELKA_RELEASE=v2.37 curl -fsSL … | sh -s -- chat.example.org`
+`BELKA_RELEASE=v2.38 curl -fsSL … | sh -s -- chat.example.org`
 (внимание: при таком способе env применяется к `curl`, поэтому надёжнее:
-`export BELKA_RELEASE=v2.37` перед запуском).
+`export BELKA_RELEASE=v2.38` перед запуском).
 
 Установщик также ставит ежедневный автоапдейтер с GitHub (systemd timer на VPS, cron на роутере): новая версия подтягивается и ставится сама. Отключается галочкой «Автообновление сервера с GitHub» в админке.
 
