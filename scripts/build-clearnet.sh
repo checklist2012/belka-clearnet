@@ -104,7 +104,7 @@ echo "==> tlswrap (HTTPS-фронт для IP-режима на :8443)"
 )
 cp "$HERE/tlswrap/target/$TARGET/release/tlswrap" "$STAGE/tlswrap"
 VER=$(sed -n 's/^const SERVER_VERSION: &str = "\([^"]*\)";/\1/p' "$HERE/belka-0.1.0/src/main.rs" | head -1)
-[ -n "$VER" ] && printf 'v%s' "$VER" > "$STAGE/version.txt"
+[ -n "$VER" ] && printf '%s' "$VER" > "$STAGE/version.txt"
 cp "$HERE/deploy/install.sh" "$HERE/deploy/belka-clearnet.service" "$HERE/deploy/belka-clearnet-tlswrap.service" "$HERE/deploy/updater-clearnet.sh" "$HERE/deploy/belka-updater.service" "$HERE/deploy/belka-updater.timer" "$STAGE/"
 chmod 755 "$STAGE/belka" "$STAGE/tlswrap"
 
