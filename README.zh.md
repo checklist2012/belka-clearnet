@@ -29,14 +29,6 @@ Belka 是一款与 Discord 相当的即时通讯与语音聊天软件，但完�
 Belka 能做什么，然后再讲架构和自部署安装脚本。
 
 ## 功能
-- **徽章**：艺术家、赞助者和测试者；管理员在资料中授予/移除。
-- **外观**：三套主题——OLED（纯黑配白色强调）、Steam 2004（绿色）和冰蓝；背景与强调色随主题确定，无单独选色。方形几何覆盖包括用户面板在内的全部界面，Belka 风格复选框与 Discord 类字体。
-- **徽标与复选框**：网站、通知与 Android 图标共用同一份 SVG 记号（眼睛、鼻子、嘴）；设置与管理页使用 Belka 风格复选框。
-
-- **消息与回应**：同一用户连续消息合并成组，不重复昵称；表情头像在消息旁的独立小气泡里，时间位于气泡内。最多 10 种回应（含 👎），回复引用可跳转原消息。
-- **通话**：语音、摄像头和屏幕共享；蓝牙耳机在连接和接听时自动切换、简单的表情回应、每个 IP 最多两个账号。可向进行中的单人/群组通话添加好友，对方收到可接听/拒绝的来电。
-- **账号**：删除用户后公开编号自动前移；昵称与登录名分离，不影响 E2E 和好友；支持自助删除。
-
 - **四语言界面**——俄语、英语、中文、印地语；语言随系统区域自动选择，也可在设置中手动切换。
 - **管理员限额与清理**——Belka 管理员可设置实例限额（消息长度、聊天消息数上限、频道、语音、群组）、开关每周自动清理，并可立即清空所有消息；Android 中同样可用。
 - **WebRTC（实验性）**——管理员在设置中勾选一次即可为所有客户端启用 P2P 媒体；不支持 WebRTC 的客户端自动继续使用 websocket 中继，失败时自动回退 websocket 中继。
@@ -52,15 +44,30 @@ Belka 能做什么，然后再讲架构和自部署安装脚本。
 - **共同观看**（仅 Clearnet 构建）：YouTube、VK 视频和 Rutube 多人同步播放，
   由主播控制暂停与进度。
 - **语音消息**最长 30 秒——仅限私聊；在接收方听完后会从服务器删除。
-- **文件分享**——附件上传到公开的第三方文件托管（GoFile，备用 Filebin），
-  不受 Belka 加密保护，任何获得链接的人都可能访问。请勿发送敏感文件。
+- **文件**——附件上传到外部文件托管（GoFile，备用 Filebin），聊天中只出现
+  链接卡片；陌生人发来的文件带有警告。
 - **原生 Android 客户端**（[belka-android](https://github.com/checklist2012/belka-android)）——
   服务器会自动为它提供更新，无需手动重装。
 - **更新日志**（「有什么新功能」）直接显示在界面中、按申请授予的徽章、赞助者徽章。
 - **极简部署**：一个静态二进制 + 一个 SQLite 文件。
   没有 Redis、Postgres 和队列——廉价 VPS 即可运行。
 - **省资源的服务器**：附件不存储在服务器上（只有链接）、语音消息听完即删、
-  客户端按页加载历史并在向上滚动时自动获取更早消息；保留数量由服务器配置决定。
+  消息历史只保留最近 100 条——几乎没有能把磁盘撑满的东西。
+
+## 截图
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/web-login.png" alt="Belka 登录界面"><br><sub>登录界面：只需要昵称和密码，不需要邮箱或手机号</sub></td>
+    <td width="50%"><img src="docs/screenshots/web-chat.png" alt="Belka 聊天"><br><sub>端到端加密私聊——消息即时送达</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/web-call.png" alt="Belka 视频通话"><br><sub>视频通话：参会者画面、麦克风、摄像头、屏幕与音频共享</sub></td>
+    <td width="50%"><img src="docs/screenshots/web-incoming.png" alt="Belka 来电"><br><sub>来电：一键接听；同一账号的其他设备会停止响铃</sub></td>
+  </tr>
+</table>
+
+以上是真实构建的实时截图：两个用户、两个浏览器、一次真实通话。
 
 ## 工作原理
 
@@ -169,9 +176,11 @@ dig +short chat.example.org        # 应打印出您的 VPS IP
 curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 
 # B）直接用 IP（tlswrap 8443 端口，证书由安装脚本自行生成）：
+curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 
 # C）即使系统自动探测到了域名，也强制 IP 模式：
 export BELKA_MODE=ip
+curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 ```
 
 说明：`curl -fsSL …` 从 GitHub 下载安装脚本；`| sh -s -- 域名` 把域名作为参数
@@ -237,10 +246,11 @@ curl -s https://chat.example.org/updates/android  # 返回 Android APK 版本的
 数据库与数据不受影响：
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 ```
 
 指定具体版本（而非最新版）——在命令前 export：
-`export BELKA_RELEASE=<version>` 后执行同一命令（必须先 export，因为
+`export BELKA_RELEASE=v2.38` 后执行同一命令（必须先 export，因为
 `VAR=x curl … | sh` 只会把变量作用于 `curl`）。
 
 ## 从源码手动安装
@@ -258,7 +268,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 # 3. 构建安装包（交叉编译所需的 zig 由脚本自行下载）
 BELKA_APK_FILE=$HOME/belka.apk sh scripts/build-clearnet.sh
-#    → dist/belka-clearnet-vps-x86_64.run（自解压安装包）
+#    → dist/belka-clearnet-x86_64.tar.gz（二进制 + APK + install.sh + unit）
 ```
 
 `BELKA_APK_FILE` 可选：不设时打包不含 APK，`/updates/android` 将为空，
@@ -269,7 +279,7 @@ BELKA_APK_FILE=$HOME/belka.apk sh scripts/build-clearnet.sh
 自行选择 8443 的 IP 模式）：
 
 ```sh
-sh dist/belka-clearnet-vps-x86_64.run
+tar -xzf dist/belka-clearnet-x86_64.tar.gz
 cd belka-clearnet-ubuntu24-x86_64
 sudo sh install.sh chat.example.org     # 或者直接： sudo sh install.sh
 ```
@@ -321,7 +331,7 @@ Android 客户端在
 - `belka-0.1.0/src/main.rs`——服务器：认证、消息（E2E）、通话/信令、
   语音消息、更新日志、`/updates/android*`。
 - `belka-0.1.0/src/build.rs` + `web.rs`——静态资源的内嵌/分发。
-- `belka-0.1.0/src/calls.rs`——通话状态（响铃/进行中，12 秒重连宽限）。
+- `belka-0.1.0/src/calls.rs`——通话状态（响铃/进行中，60 秒宽限）。
 - `belka-0.1.0/src/voice_media.rs`——通话的二进制 WebSocket 媒体中继。
 - `belka-0.1.0/src/watch.rs`——共同观看（仅 Clearnet 构建）。
 - `belka-0.1.0/static/`——网页客户端（`app.js`、`voice-ui.js`、`voice-media.js`、
@@ -350,7 +360,3 @@ Android 客户端在
 ## 许可证
 
 MIT——见仓库根目录的 `LICENSE` 文件。
-
-## 添加实例
-
-实例保存在每个仓库根目录的 `instances.json`。提交 PR，在 `clearnet` 或 `ygg` 数组加入 `{"name":"名称","url":"https://..."}`。服务端会读取两个 GitHub 文件及数据目录里的本地 `instances.json`，按 URL 去重。

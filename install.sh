@@ -1,8 +1,8 @@
 #!/bin/sh
 # Belka Clearnet на чистый VPS одной командой:
 #
-#   curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
-#   curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/<checklist2012>/belka-clearnet/main/install.sh | sh -s -- chat.example.org
+#   curl -fsSL https://raw.githubusercontent.com/<checklist2012>/belka-clearnet/main/install.sh | sh
 #
 # Всё ставит сам и ни о чём не спрашивает. Режимы HTTPS (BELKA_MODE=auto|domain|ip):
 #   domain — Caddy + Let's Encrypt на 443 по домену (аргумент, BELKA_DOMAIN или автоопределение);
@@ -12,7 +12,7 @@
 # Нужен только root на Debian/Ubuntu x86_64.
 #
 # Настройка без правок файла: BELKA_REPO=owner/belka-clearnet,
-# BELKA_RELEASE=v2.51 (по умолчанию latest), BELKA_MODE=ip|domain|auto.
+# BELKA_RELEASE=v1.2.3 (по умолчанию latest), BELKA_MODE=ip|domain|auto.
 set -eu
 
 # Владелец репозитория: замени checklist2012 на свой GitHub-аккаунт при первом запуске.
@@ -48,7 +48,7 @@ if [ -z "${BELKA_MODE:-}" ] && [ "${BELKA_MENU:-1}" != 0 ] && { [ -t 0 ] || [ -e
     esac
 fi
 
-PKG="${PKG:-belka-clearnet-x86_64.tar.gz}"
+PKG=belka-clearnet-x86_64.tar.gz
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
@@ -57,13 +57,13 @@ fail() { echo "Error: $*" >&2; exit 1; }
 # если не определился и есть терминал — спросим; без терминала упадём честно.
 if [ -z "$DOMAIN" ]; then
 	hn=$(hostname -f 2>/dev/null || true)
-	case "$hn" in *.*) DOMAIN=$hn ;; esac
+	case "$hn" in *.*.*) DOMAIN=$hn ;; esac
 fi
 if [ -z "$DOMAIN" ]; then
 	ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 	if [ -n "$ip" ]; then
 		rd=$(getent hosts "$ip" 2>/dev/null | awk '{print $2}' | head -1 || true)
-		case "$rd" in *.*) DOMAIN=$rd ;; esac
+		case "$rd" in *.*.*) DOMAIN=$rd ;; esac
 	fi
 fi
 if [ -z "$DOMAIN" ] && [ -t 0 ]; then
@@ -120,11 +120,8 @@ fi
 
 echo "==> unpacking $tarball"
 tar -xzf "$tarball" -C "$work"
-staged=""
-for candidate in "$work"/*; do
-	if [ -f "$candidate/install.sh" ] && [ -f "$candidate/belka" ]; then staged=$candidate; break; fi
-done
-[ -n "$staged" ] || fail "The package has no belka/install.sh — corrupted archive?"
+staged="$work/belka-clearnet-ubuntu24-x86_64"
+[ -f "$staged/belka" ] && [ -f "$staged/install.sh" ] || fail "The package has no belka/install.sh — corrupted archive?"
 
 if [ -n "$DOMAIN" ]; then
 	echo "==> installing Belka for $DOMAIN"

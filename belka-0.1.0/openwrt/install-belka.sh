@@ -29,7 +29,7 @@ cp "$HERE/tlswrap" "$SBIN/.belka-tlswrap.new"
 chmod 755 "$SBIN/.belka.new" "$SBIN/.belka-tlswrap.new"
 if [ -z "$PREFIX" ] && [ -x "$INIT" ]; then "$INIT" stop; fi
 # Если установка оборвётся после stop, служба не должна остаться выключенной.
-trap 'rc=$?; if [ -n "${TLS_STAGE:-}" ]; then discard_tls_stage || true; fi; if [ $rc -ne 0 ] && [ -z "$PREFIX" ] && [ -x "$INIT" ]; then "$INIT" start >/dev/null 2>&1 || true; fi; exit $rc' EXIT
+trap 'rc=$?; if [ $rc -ne 0 ] && [ -z "$PREFIX" ] && [ -x "$INIT" ]; then "$INIT" start >/dev/null 2>&1 || true; fi; exit $rc' EXIT
 # Бэкап базы перед заменой бинарника: миграции на старте меняют схему,
 # и при неудаче нужен откат. Храним три последние копии.
 if [ -z "$PREFIX" ]; then
@@ -55,7 +55,6 @@ if [ -f "$HERE/updater.sh" ]; then
 fi
 if [ -f "$HERE/version.txt" ]; then
 	ver=$(cat "$HERE/version.txt")
-	ver=${ver#v}
 else
 	ver=$(grep -o '"versionName"[[:space:]]*:[[:space:]]*"[^"]*"' "$HERE/android-latest.json" 2>/dev/null | head -1 | cut -d'"' -f4 || true)
 fi
@@ -107,41 +106,14 @@ fi
 
 "$INIT" enable
 "$INIT" start
-# Убираем stale-APK, даже если в .run его нет.
-data_dir="$(uci -q get belka.main.data 2>/dev/null || echo /etc/belka/data)"
-update_dir="$data_dir/updates"
-rm -f "$update_dir/belka.apk" "$update_dir/android-latest.json" 2>/dev/null || true
+# Android APK для самообновления: сервер отдаёт его из /mnt/flash/belka.apk.
 if [ -f "$HERE/belka.apk" ]; then
-	data_dir="$(uci -q get belka.main.data 2>/dev/null || echo /etc/belka/data)"
-	update_dir="$data_dir/updates"
-	mkdir -p "$update_dir"
-	cp "$HERE/belka.apk" "$update_dir/.belka.apk.new"
-	mv -f "$update_dir/.belka.apk.new" "$update_dir/belka.apk"
-	if [ -f "$HERE/android-latest.json" ]; then
-		cp "$HERE/android-latest.json" "$update_dir/.android-latest.json.new"
-		mv -f "$update_dir/.android-latest.json.new" "$update_dir/android-latest.json"
+	if [ -d /mnt/flash ] && [ -w /mnt/flash ]; then
+		cp "$HERE/belka.apk" /mnt/flash/belka.apk
+		[ -f "$HERE/android-latest.json" ] && cp "$HERE/android-latest.json" /mnt/flash/android-latest.json
+		echo "Android APK for updates: /mnt/flash/belka.apk"
 	else
-		rm -f "$update_dir/android-latest.json"
-	fi
-	echo "Android APK for updates installed: $update_dir/belka.apk"
-
-	flash_device="$(awk '$2 == "/mnt/flash" { print $1; exit }' /proc/mounts)"
-	if [ -n "$flash_device" ]; then
-		if cp "$HERE/belka.apk" /mnt/flash/.belka.apk.new \
-			&& mv -f /mnt/flash/.belka.apk.new /mnt/flash/belka.apk; then
-			if [ -f "$HERE/android-latest.json" ]; then
-				cp "$HERE/android-latest.json" /mnt/flash/.android-latest.json.new \
-					&& mv -f /mnt/flash/.android-latest.json.new /mnt/flash/android-latest.json
-			else
-				rm -f /mnt/flash/android-latest.json
-			fi
-			echo "Android APK copied to USB flash: /mnt/flash/belka.apk"
-		else
-			rm -f /mnt/flash/.belka.apk.new
-			echo "WARNING: USB flash is not writable; APK remains in $update_dir." >&2
-		fi
-	else
-		echo "USB flash is not mounted; APK remains in $update_dir and is available for updates."
+		echo "Android APK from the package: put belka.apk manually into /mnt/flash/ — the server will hand it to clients for updates."
 	fi
 fi
 echo "Belka: HTTPS TCP/$https_port; HTTP TCP/$http_port redirects to HTTPS."

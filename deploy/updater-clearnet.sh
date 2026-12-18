@@ -16,7 +16,7 @@ REPO="${BELKA_REPO:-checklist2012/belka-clearnet}"
 VERSION_FILE=/etc/belka-clearnet/version
 DOMAIN_FILE=/etc/belka-clearnet/domain
 TOKEN_FILE=/etc/belka-clearnet/github-token
-ASSET=belka-clearnet-vps-x86_64.run
+ASSET=belka-clearnet-x86_64.tar.gz
 
 if [ "${BELKA_AUTOUPDATE:-1}" = 0 ]; then exit 0; fi
 if [ "$(cat "$DATA_DIR/auto-update" 2>/dev/null || echo 1)" = 0 ]; then exit 0; fi
@@ -44,16 +44,21 @@ trap 'rm -rf "$work"' EXIT
 url=$(fetch "$API" 2>/dev/null | grep -o "\"browser_download_url\": \"[^\"]*$ASSET\"" | head -1 | cut -d'"' -f4 || true)
 [ -n "$url" ] || exit 0
 fetch "$url" > "$work/$ASSET"
-cp "$work/$ASSET" "$work/installer.run"
-chmod 755 "$work/installer.run"
+tar -xzf "$work/$ASSET" -C "$work"
+staged="$work/belka-clearnet-ubuntu24-x86_64"
+[ -f "$staged/install.sh" ] || { echo "belka-updater: no install.sh in the tarball" >&2; exit 1; }
 
 domain=$(cat "$DOMAIN_FILE" 2>/dev/null || echo "")
 if [ -n "$domain" ]; then
-    sh "$work/installer.run" "$domain"
+    sh "$staged/install.sh" "$domain"
 else
-    BELKA_MODE=ip sh "$work/installer.run"
+    BELKA_MODE=ip sh "$staged/install.sh"
 fi
-# APK и android-latest.json копирует сам install.sh внутри .run.
+install -d -m 755 "$DATA_DIR/updates"
+if [ -f "$staged/belka.apk" ]; then
+    install -m 644 "$staged/belka.apk" "$DATA_DIR/updates/belka.apk"
+    [ -f "$staged/android-latest.json" ] && install -m 644 "$staged/android-latest.json" "$DATA_DIR/updates/android-latest.json"
+fi
 printf '%s' "$latest" > "$VERSION_FILE.tmp" && mv "$VERSION_FILE.tmp" "$VERSION_FILE"
 systemctl restart belka-clearnet.service || true
 echo "Belka updated to $latest"

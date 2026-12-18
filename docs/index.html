@@ -6,26 +6,26 @@
 <title>Belka — мессенджер, который работает и без обычного интернета</title>
 <meta name="description" content="Belka: сквозное шифрование, звонки с демкой экрана, голосовые. Clearnet и Yggdrasil — даже при цензуре и белых списках.">
 <style>
-:root{--bg:#000000;--surface:#0a0a0a;--border:#2a2a2a;--text:#ffffff;--muted:#b3b3b3;--accent:#ffffff;--accent-ink:#000000;--radius:12px;--font-ui:"gg sans","Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif}
+:root{--bg:#17141d;--surface:#211d2b;--border:#37324a;--text:#f6efeb;--muted:#a79fb8;--accent:#fff;--accent-ink:#000}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--font-ui)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}
 main{max-width:860px;margin:0 auto;padding:32px 20px 80px}
 .hero{text-align:center;padding:32px 0 8px}
 .hero svg{width:120px;height:120px;color:var(--accent)}
 h1{font-size:44px;margin:8px 0 4px}
 .lead{color:var(--muted);font-size:18px;max-width:620px;margin:0 auto}
-.btn{display:inline-block;margin:10px 6px 0;padding:12px 22px;border-radius:var(--radius);border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:500}
+.btn{display:inline-block;margin:10px 6px 0;padding:12px 22px;border-radius:14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700}
 .btn.ghost{background:transparent;color:var(--text);border-color:var(--border)}
 section{margin-top:44px}
 h2{font-size:24px;margin:0 0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px}
 .card h3{margin:0 0 6px;font-size:16px}
 .card p{margin:0;color:var(--muted);font-size:14px}
-pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;overflow-x:auto;font-size:13px}
+pre{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;overflow-x:auto;font-size:13px}
 code{font-family:ui-monospace,monospace}
 .inst{display:flex;flex-wrap:wrap;gap:10px}
-.inst a{padding:10px 16px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none}
+.inst a{padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none}
 .inst a:hover{border-color:var(--accent)}
 .muted{color:var(--muted)}
 footer{margin-top:56px;color:var(--muted);font-size:13px;text-align:center}
@@ -34,10 +34,7 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;text-align:center}
 <body>
 <main>
   <div class="hero">
-    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="35" cy="42" r="4" fill="#F6EFEB"/>
-<circle cx="65" cy="42" r="4" fill="#F6EFEB"/>
-<path d="M45.5 49.5 L54.5 49.5 L50 55 Z" fill="#F6EFEB"/>
-<path d="M50 53 L50 57 L45 62 M50 57 L55 62" fill="none" stroke="#F6EFEB" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4 L23 15 L29 9 L33 24 C40 19 60 19 67 24 L71 9 L77 15 L84 4 L81 25 C88 34 90 47 88 59 L95 65 L85 70 C87 77 84 83 78 86 C73 93 62 97 50 97 C38 97 27 93 22 86 C16 83 13 77 15 70 L5 65 L12 59 C10 47 12 34 19 25 Z" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"/><path d="M24 16 L31 36 L22 27 Z M76 16 L69 36 L78 27 Z" fill="currentColor"/><path d="M28.4 54 a4.6 4.6 0 1 0 9.2 0 a4.6 4.6 0 1 0 -9.2 0 M62.4 54 a4.6 4.6 0 1 0 9.2 0 a4.6 4.6 0 1 0 -9.2 0" fill="currentColor"/><path d="M47 22 L47 27 M50 21 L50 26 M53 22 L53 27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M42 62 Q50 58 58 62 L54 73 Q50 77 46 73 Z" fill="currentColor"/><path d="M32 80 Q50 87 68 80 M43 81 L57 81 L55 90 L45 90 Z M50 81 L50 90" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>
     <h1>Belka</h1>
     <p class="lead">Мессенджер со сквозным шифрованием, звонками и демкой экрана,
     который работает не только в обычном интернете, но и в сети Yggdrasil поверх него —
@@ -49,7 +46,6 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;text-align:center}
   <section>
     <h2>Что умеет</h2>
     <div class="grid">
-      <div class="card"><h3>Сообщения и реакции</h3><p>Сообщения одного автора подряд собираются в стопку, цитаты ответов ведут к оригиналу, на сообщение можно поставить до 10 реакций включая 👎. Есть значок тестера с кнопкой выдачи администратором.</p></div>
       <div class="card"><h3>Четыре языка</h3><p>Русский, английский, китайский и хинди: интерфейс сам берёт язык системы или переключается в настройках — на сайте и в Android.</p></div>
       <div class="card"><h3>Сквозное шифрование</h3><p>Сервер не видит тексты сообщений и ключи: крипта живёт на устройствах, ключи участников — в конвертах на каждого получателя.</p></div>
       <div class="card"><h3>Звонки как дома</h3><p>Видео, демонстрация экрана со звуком — в обе стороны, ПК ↔ Android. Голосовые сообщения только в личке, удаляются после прослушивания.</p></div>

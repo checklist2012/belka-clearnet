@@ -120,33 +120,6 @@ else
 	echo "    APK не задан (BELKA_APK_FILE/BELKA_APK_URL) — пакет без него, /updates/android будет пустой." >&2
 fi
 
-tar -cf - -C "$OUT" belka-clearnet-ubuntu24-x86_64 | gzip -9 -n > "$OUT/belka-clearnet-x86_64.tar.gz"
-
-#Self-extracting VPS installer (.run) — один файл вместо tar.gz + отдельного install.sh.
-RUN="$OUT/belka-clearnet-vps-x86_64.run"
-cat > "$RUN" <<'STUB'
-#!/bin/sh
-# Самораспаковывающийся установщик Belka Clearnet (VPS x86_64).
-# sh ЭТОТ_ФАЙЛ --check  — посмотреть содержимое без установки.
-# sh ЭТОТ_ФАЙЛ [домен]  — установка; BELKA_MODE=ip для IP-режима.
-set -eu
-arg="${1:-}"
-case "$arg" in ''|--check) ;; *) echo "Usage: sh $0 [--check] [domain]" >&2; exit 2 ;; esac
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT INT TERM
-line=$(awk '/^__PAYLOAD__$/{print NR + 1; exit}' "$0")
-[ -n "$line" ] || { echo "архив .run не найден" >&2; exit 1; }
-tail -n "+$line" "$0" > "$tmp/payload.tar.gz"
-tar -xzf "$tmp/payload.tar.gz" -C "$tmp"
-if [ "$arg" = --check ]; then
-    find "$tmp" -type f ! -name payload.tar.gz | sed "s,^$tmp/,," | sort
-    exit 0
-fi
-sh "$tmp/belka-clearnet-ubuntu24-x86_64/install.sh" "$@"
-exit 0
-__PAYLOAD__
-STUB
-cat "$OUT/belka-clearnet-x86_64.tar.gz" >> "$RUN"
-chmod 755 "$RUN"
-echo "Готово: $RUN"
-ls -lh "$RUN"
+tar -czf "$OUT/belka-clearnet-x86_64.tar.gz" -C "$OUT" belka-clearnet-ubuntu24-x86_64
+echo "Готово: $OUT/belka-clearnet-x86_64.tar.gz"
+ls -lh "$OUT/belka-clearnet-x86_64.tar.gz"

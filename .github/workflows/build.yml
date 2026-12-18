@@ -24,22 +24,16 @@ jobs:
         with:
           version: 0.15.2
 
-      # APK для /updates/android обязательно берется из релиза belka-android той же версии.
-      - name: Android APK из belka-android
-        if: startsWith(github.ref, 'refs/tags/')
+      # APK для /updates/android подхватывается из свежего релиза belka-android.
+      - name: Android APK из belka-android (если есть)
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.ANDROID_RELEASE_TOKEN || github.token }}
+          BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
         run: |
-          mkdir -p build/belka-bin
-          for i in 1 2 3 4 5 6; do
-            gh release download "$GITHUB_REF_NAME" --repo "${{ github.repository_owner }}/belka-android" \
-              --pattern belka.apk --pattern android-latest.json --clobber \
-              --dir build/belka-bin && break
-            echo "android $GITHUB_REF_NAME ещё не опубликован, попытка $i/6"
-            sleep 30
-          done
-          test -s build/belka-bin/belka.apk || { echo "::error::нет belka.apk"; exit 1; }
-          test -s build/belka-bin/android-latest.json || { echo "::error::нет android-latest.json"; exit 1; }
+          gh release download --repo "${{ github.repository_owner }}/belka-android" \
+            --pattern belka.apk --pattern android-latest.json \
+            --dir "${{ github.workspace }}"
 
       - name: Кэш cargo и zig
         uses: actions/cache@v4
@@ -55,18 +49,18 @@ jobs:
             ${{ runner.os }}-belka-
       - name: Сборка пакета
         env:
-          BELKA_APK_FILE: ${{ github.workspace }}/build/belka-bin/belka.apk
+          BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
         run: sh scripts/build-clearnet.sh dist
 
       - name: Публикация в Releases (по тегу)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/belka-clearnet-vps-x86_64.run
+          files: dist/belka-clearnet-x86_64.tar.gz
 
       - name: Артефакты (ручной запуск)
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v4
         with:
           name: belka-clearnet-package
-          path: dist/belka-clearnet-vps-x86_64.run
+          path: dist/belka-clearnet-x86_64.tar.gz
