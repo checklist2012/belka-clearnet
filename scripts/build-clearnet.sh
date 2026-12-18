@@ -120,6 +120,6 @@ else
 	echo "    APK не задан (BELKA_APK_FILE/BELKA_APK_URL) — пакет без него, /updates/android будет пустой." >&2
 fi
 
-tar -czf "$OUT/belka-clearnet-x86_64.tar.gz" -C "$OUT" belka-clearnet-ubuntu24-x86_64
+tar -cf - -C "$OUT" belka-clearnet-ubuntu24-x86_64 | gzip -9 -n > "$OUT/belka-clearnet-x86_64.tar.gz"
 echo "Готово: $OUT/belka-clearnet-x86_64.tar.gz"
 ls -lh "$OUT/belka-clearnet-x86_64.tar.gz"
