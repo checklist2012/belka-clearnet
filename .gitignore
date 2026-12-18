@@ -1,8 +1,0 @@
-target/
-dist/
-belka-0.1.0/target/
-*.db
-*.db-journal
-*.tar.gz
-*.apk
-android-latest.json
