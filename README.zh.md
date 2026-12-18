@@ -62,21 +62,6 @@ Belka 能做什么，然后再讲架构和自部署安装脚本。
 - **省资源的服务器**：附件不存储在服务器上（只有链接）、语音消息听完即删、
   客户端按页加载历史并在向上滚动时自动获取更早消息；保留数量由服务器配置决定。
 
-## 截图
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/web-login.png" alt="Belka 登录界面"><br><sub>登录界面：只需要昵称和密码，不需要邮箱或手机号</sub></td>
-    <td width="50%"><img src="docs/screenshots/web-chat.png" alt="Belka 聊天"><br><sub>端到端加密私聊——消息即时送达</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/web-call.png" alt="Belka 视频通话"><br><sub>视频通话：参会者画面、麦克风、摄像头、屏幕与音频共享</sub></td>
-    <td width="50%"><img src="docs/screenshots/web-incoming.png" alt="Belka 来电"><br><sub>来电：一键接听；同一账号的其他设备会停止响铃</sub></td>
-  </tr>
-</table>
-
-以上是真实构建的实时截图：两个用户、两个浏览器、一次真实通话。
-
 ## 工作原理
 
 简短回答「WebSocket + WebRTC」基本正确，只有一处关于通话媒体的细节。

@@ -68,21 +68,6 @@ then the architecture and the self-deploying installer.
   messages are fetched while scrolling; retention follows the server's configured limit.
 - **API reference**: [HTTP and WebSocket endpoints](belka-0.1.0/API.md).
 
-## Screenshots
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/web-login.png" alt="Belka login screen"><br><sub>Login screen: nickname and password only, no e-mail or phone</sub></td>
-    <td width="50%"><img src="docs/screenshots/web-chat.png" alt="Belka chat"><br><sub>End-to-end encrypted direct chat — messages arrive instantly</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/web-call.png" alt="Belka video call"><br><sub>Video call: participant tiles, microphone, camera, screen and audio sharing</sub></td>
-    <td width="50%"><img src="docs/screenshots/web-incoming.png" alt="Belka incoming call"><br><sub>Incoming call: one-click answer; other devices of the same account stop ringing</sub></td>
-  </tr>
-</table>
-
-These are live screenshots of a real build: two users in two browsers, a real call between them.
-
 ## How it works
 
 The short answer "WebSocket + WebRTC" is almost true, with one nuance about call media.
