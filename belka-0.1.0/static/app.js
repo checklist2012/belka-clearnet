@@ -2430,6 +2430,7 @@ $('#older-messages').onclick = async () => {
         }
         bulkRendering = false;
         box.prepend(...nodes);
+        applyMessageAuthorGrouping(box);
         box.scrollTop = Math.max(0, box.scrollHeight - offset);
         // Срезаем самые старые узлы сверх 400, чтобы длинная история
         // не распухала в RAM; карта olderMessages их отпускает тоже —
