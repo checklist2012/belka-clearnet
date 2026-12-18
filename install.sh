@@ -57,13 +57,13 @@ fail() { echo "Error: $*" >&2; exit 1; }
 # если не определился и есть терминал — спросим; без терминала упадём честно.
 if [ -z "$DOMAIN" ]; then
 	hn=$(hostname -f 2>/dev/null || true)
-	case "$hn" in *.*.*) DOMAIN=$hn ;; esac
+	case "$hn" in *.*) DOMAIN=$hn ;; esac
 fi
 if [ -z "$DOMAIN" ]; then
 	ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 	if [ -n "$ip" ]; then
 		rd=$(getent hosts "$ip" 2>/dev/null | awk '{print $2}' | head -1 || true)
-		case "$rd" in *.*.*) DOMAIN=$rd ;; esac
+		case "$rd" in *.*) DOMAIN=$rd ;; esac
 	fi
 fi
 if [ -z "$DOMAIN" ] && [ -t 0 ]; then

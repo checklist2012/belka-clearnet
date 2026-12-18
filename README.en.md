@@ -47,16 +47,18 @@ then the architecture and the self-deploying installer.
   for everyone — the host controls pause and seeking.
 - **Voice messages** up to 30 seconds — in direct chats only; deleted from the
   server after the recipient listens to them.
-- **Files** — attachments go to an external file host (GoFile, fallback Filebin);
-  the chat gets a link card, with a warning for senders you don't know.
+- **File sharing** — attachments are uploaded to a public third-party host (GoFile,
+  fallback Filebin). They are not encrypted by Belka; anyone with the link may
+  access them. Do not send sensitive files.
 - **Native Android client** ([belka-android](https://github.com/checklist2012/belka-android)) —
   the server serves it updates by itself; no manual reinstalls.
 - **Patch notes** ("What's new") right in the UI, badges on request, a sponsor badge.
 - **Minimal infrastructure**: one static binary + one SQLite file.
   No Redis, Postgres or queues — runs on a cheap VPS.
 - **An economical server**: attachments are not stored on the server (links only),
-  voice messages are deleted after listening, message history is limited to the
-  last 100 — there is almost nothing to fill your disk with.
+  voice messages are deleted after listening. History loads in pages and older
+  messages are fetched while scrolling; retention follows the server's configured limit.
+- **API reference**: [HTTP and WebSocket endpoints](belka-0.1.0/API.md).
 
 ## Screenshots
 

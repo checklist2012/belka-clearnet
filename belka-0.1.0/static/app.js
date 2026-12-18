@@ -2151,6 +2151,9 @@ async function openConversation(id, label, kind = 'dm') {
     $('#show-keys').classList.toggle('hidden', id === null);
     $('#room-invite').classList.toggle('hidden', kind !== 'group');
     $('#room-invite').disabled = kind !== 'group';
+    const blockButton = $('#block-user');
+    blockButton.classList.toggle('hidden', kind !== 'dm' || id === null);
+    if (kind === 'dm' && id !== null) syncDmBlockButton(id);
 
     // Канал мог стать текущим (или перестать быть) — перерисовываем подсветку в сайдбаре.
     BelkaConsole.renderChannels();
@@ -2159,6 +2162,44 @@ async function openConversation(id, label, kind = 'dm') {
     renderCallUi();
 
     await loadMessages();
+}
+
+async function syncDmBlockButton(conversationId) {
+    const button = $('#block-user');
+    button.dataset.peer = '';
+    try {
+        const membersResponse = await api(`/conversations/${conversationId}/members`);
+        if (!membersResponse.ok) return;
+        const members = await membersResponse.json();
+        const peer = members.find((member) => Number(member.user_id) !== Number(myId));
+        if (!peer || activeConversationId !== conversationId || activeConversationKind !== 'dm') return;
+        button.dataset.peer = String(peer.user_id);
+        const profileResponse = await api(`/users/${peer.user_id}/profile`);
+        const profile = profileResponse.ok ? await profileResponse.json() : {};
+        const blocked = Boolean(profile.blocked_by_me);
+        button.textContent = BelkaI18n.t(blocked ? 'Разблокировать' : 'Заблокировать');
+        button.onclick = async () => {
+            const shouldBlock = !blocked;
+            if (shouldBlock && !await BelkaUI.confirm(
+                BelkaI18n.t('Заблокировать этого пользователя? Дружба будет удалена; личные сообщения и новые приглашения в группы станут недоступны.'),
+                { title: BelkaI18n.t('Заблокировать'), danger: true, okLabel: BelkaI18n.t('Заблокировать') },
+            )) return;
+            button.disabled = true;
+            try {
+                const result = await api(`/users/${peer.user_id}/block`, shouldBlock ? 'POST' : 'DELETE');
+                if (!result.ok) throw new Error(await errorText(result));
+                await syncDmBlockButton(conversationId);
+                BelkaDirectory.refresh();
+                toast(BelkaI18n.t(shouldBlock ? 'Пользователь заблокирован' : 'Пользователь разблокирован'));
+            } catch (error) {
+                toast(error.message, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        };
+    } catch (error) {
+        toast(error.message, 'error');
+    }
 }
 
 async function conversationKeys(id) {
@@ -2627,8 +2668,9 @@ function appendFileCards(message, text) {
     name.textContent = `📎 ${info.name}${info.sizeText ? ` (${info.sizeText})` : ''}`;
     const warn = document.createElement('p');
     warn.className = 'file-card-warn';
-    warn.textContent = '⚠ Не открывайте файлы от незнакомых людей — они могут содержать вирусы. '
-        + 'Файлообмен зависит от доступности внешних сайтов и может временно не работать.';
+    warn.textContent = BelkaI18n.t(
+        '⚠ Не открывайте файлы от незнакомых людей: ссылка ведёт на публичный внешний файлообменник. Файл не защищён сквозным шифрованием Belka. Файлообмен зависит от внешних сайтов.',
+    );
     const actions = document.createElement('div');
     actions.className = 'file-card-actions';
     if (info.previewable) {
@@ -3006,6 +3048,13 @@ $('#file-input')?.addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || !window.BelkaFiles || activeConversationId === null) return;
+    const confirmed = await BelkaUI.confirm(BelkaI18n.t(
+        'Файл загрузится на публичный внешний файлообменник. Он не будет зашифрован сквозным шифрованием Belka и может быть доступен всем, у кого есть ссылка. Belka не хранит файлы у себя: из-за ограничений серверной инфраструктуры собственного зашифрованного файлохранилища сейчас нет. Не отправляйте конфиденциальные файлы.',
+    ), {
+        title: BelkaI18n.t('Публичный файлообмен'),
+        okLabel: BelkaI18n.t('Продолжить'),
+    });
+    if (!confirmed) return;
     const status = $('#message-status');
     try {
         const uploaded = await BelkaFiles.upload(file, (text) => { status.textContent = text; });
@@ -3511,7 +3560,7 @@ async function openWorkshop() {
         <p class="ui-hint">Родные приложения Belka: всё то же, что на сайте, — только нативным клиентом, без лишних установок и браузера.</p>
         <ul class="workshop-features">
             <li>Обе сети в одном приложении: Clearnet каждый день и Yggdrasil, когда обычный интернет недоступен (цензура, белые списки). Переключается в настройках; аккаунты на серверах разные.</li>
-            <li>Звонки с камерой и демонстрацией экрана со звуком, голосовые сообщения и файлы обмена.</li>
+            <li>Звонки с камерой и демонстрацией экрана со звуком, голосовые сообщения и файлообмен.</li>
             <li>Обновления ставятся прямо из приложения (Настройки → Обновления): сервер сам отдаёт свежую версию.</li>
         </ul>
         <div class="workshop-platforms"></div>

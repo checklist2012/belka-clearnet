@@ -64,13 +64,13 @@ fi
 # Домен без вопросов: FQDN хоста → обратный DNS основного IP.
 if [ -z "$DOMAIN" ]; then
     hn=$(hostname -f 2>/dev/null || true)
-    case "$hn" in *.*.*) DOMAIN=$hn ;; esac
+    case "$hn" in *.*) DOMAIN=$hn ;; esac
 fi
 if [ -z "$DOMAIN" ]; then
     ip0=$(hostname -I 2>/dev/null | awk '{print $1}')
     if [ -n "$ip0" ]; then
         rd=$(getent hosts "$ip0" 2>/dev/null | awk '{print $2}' | head -1 || true)
-        case "$rd" in *.*.*) DOMAIN=$rd ;; esac
+        case "$rd" in *.*) DOMAIN=$rd ;; esac
     fi
 fi
 
