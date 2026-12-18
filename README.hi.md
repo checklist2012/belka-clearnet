@@ -182,11 +182,9 @@ VPS पर root के रूप में ठीक एक कमांड च�
 curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 
 # B) सीधे IP से (tlswrap 8443 पर, प्रमाणपत्र इंस्टॉलर स्वयं बनाता है):
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 
 # C) डोमेन स्वतः पहचाना गया हो तब भी IP मोड ज़बरदस्ती:
 export BELKA_MODE=ip
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 ```
 
 विवरण: `curl -fsSL …` GitHub से इंस्टॉलर स्क्रिप्ट डाउनलोड करता है;
@@ -262,7 +260,6 @@ curl -s https://chat.example.org/updates/android  # Android APK संस्क�
 अछूते रहते हैं:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 ```
 
 सबसे ताज़ा के बजाय कोई विशिष्ट संस्करण — कमांड से पहले env:
@@ -284,7 +281,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 # 3. पैकेज बनाएँ (क्रॉस-कंपाइल के लिए zig स्क्रिप्ट स्वयं डाउनलोड करेगा)
 BELKA_APK_FILE=$HOME/belka.apk sh scripts/build-clearnet.sh
-#    → dist/belka-clearnet-x86_64.tar.gz (बाइनरी + APK + install.sh + unit)
+#    → dist/belka-clearnet-vps-x86_64.run (स्व-निष्कर्षण स्थापक)
 ```
 
 `BELKA_APK_FILE` वैकल्पिक है: इसके बिना पैकेज बिना APK बनेगा और
@@ -296,7 +293,7 @@ APK फ़ाइल के बगल में `android-latest.json` (संस�
 पर ज़रूरी नहीं — बिना उसके वह 8443 पर IP मोड स्वयं चुनेगा):
 
 ```sh
-tar -xzf dist/belka-clearnet-x86_64.tar.gz
+sh dist/belka-clearnet-vps-x86_64.run
 cd belka-clearnet-ubuntu24-x86_64
 sudo sh install.sh chat.example.org     # या बस: sudo sh install.sh
 ```

@@ -190,11 +190,9 @@ dig +short chat.example.org        # должно напечатать IP ваш
 curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 
 # B) просто по IP (tlswrap на 8443, сертификат выпускает установщик сам):
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 
 # C) принудительно IP-режим, даже если домен на сервере определился сам:
 export BELKA_MODE=ip
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 ```
 
 Разбор: `curl -fsSL …` качает скрипт установщика с GitHub; `| sh -s -- домен`
@@ -272,7 +270,6 @@ curl -s https://chat.example.org/updates/android  # JSON с версией Andro
 установщик скачает свежий релиз и заменит бинарь; база и данные не трогаются:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 ```
 
 Конкретная версия вместо самой свежей — env перед командой:
@@ -299,7 +296,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 # 3. Собрать пакет (zig для кросс-компиляции скрипт докачает сам)
 BELKA_APK_FILE=$HOME/belka.apk sh scripts/build-clearnet.sh
-#    → dist/belka-clearnet-x86_64.tar.gz (бинарник + APK + install.sh + unit)
+#    → dist/belka-clearnet-vps-x86_64.run (самораспаковывающийся установщик)
 ```
 
 `BELKA_APK_FILE` необязателен: без него пакет соберётся без APK,
@@ -311,7 +308,7 @@ BELKA_APK_FILE=$HOME/belka.apk sh scripts/build-clearnet.sh
 но необязателен — без него сам выберет IP-режим на 8443):
 
 ```sh
-tar -xzf dist/belka-clearnet-x86_64.tar.gz
+sh dist/belka-clearnet-vps-x86_64.run
 cd belka-clearnet-ubuntu24-x86_64
 sudo sh install.sh chat.example.org     # или просто: sudo sh install.sh
 ```

@@ -169,11 +169,9 @@ dig +short chat.example.org        # 应打印出您的 VPS IP
 curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 
 # B）直接用 IP（tlswrap 8443 端口，证书由安装脚本自行生成）：
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 
 # C）即使系统自动探测到了域名，也强制 IP 模式：
 export BELKA_MODE=ip
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 ```
 
 说明：`curl -fsSL …` 从 GitHub 下载安装脚本；`| sh -s -- 域名` 把域名作为参数
@@ -239,7 +237,6 @@ curl -s https://chat.example.org/updates/android  # 返回 Android APK 版本的
 数据库与数据不受影响：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
 ```
 
 指定具体版本（而非最新版）——在命令前 export：
@@ -261,7 +258,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 # 3. 构建安装包（交叉编译所需的 zig 由脚本自行下载）
 BELKA_APK_FILE=$HOME/belka.apk sh scripts/build-clearnet.sh
-#    → dist/belka-clearnet-x86_64.tar.gz（二进制 + APK + install.sh + unit）
+#    → dist/belka-clearnet-vps-x86_64.run（自解压安装包）
 ```
 
 `BELKA_APK_FILE` 可选：不设时打包不含 APK，`/updates/android` 将为空，
@@ -272,7 +269,7 @@ BELKA_APK_FILE=$HOME/belka.apk sh scripts/build-clearnet.sh
 自行选择 8443 的 IP 模式）：
 
 ```sh
-tar -xzf dist/belka-clearnet-x86_64.tar.gz
+sh dist/belka-clearnet-vps-x86_64.run
 cd belka-clearnet-ubuntu24-x86_64
 sudo sh install.sh chat.example.org     # 或者直接： sudo sh install.sh
 ```

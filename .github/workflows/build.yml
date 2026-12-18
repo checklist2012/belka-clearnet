@@ -62,11 +62,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/belka-clearnet-x86_64.tar.gz
+          files: dist/belka-clearnet-vps-x86_64.run
 
       - name: Артефакты (ручной запуск)
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v4
         with:
           name: belka-clearnet-package
-          path: dist/belka-clearnet-x86_64.tar.gz
+          path: dist/belka-clearnet-vps-x86_64.run
