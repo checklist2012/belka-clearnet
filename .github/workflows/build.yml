@@ -26,6 +26,7 @@ jobs:
 
       # APK для /updates/android подхватывается из свежего релиза belka-android.
       - name: Android APK из belka-android
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.ANDROID_RELEASE_TOKEN || github.token }}
         run: |
