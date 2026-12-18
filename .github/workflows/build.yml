@@ -25,15 +25,20 @@ jobs:
           version: 0.15.2
 
       # APK для /updates/android подхватывается из свежего релиза belka-android.
-      - name: Android APK из belka-android (если есть)
-        continue-on-error: true
+      - name: Android APK из belka-android
         env:
           GH_TOKEN: ${{ secrets.ANDROID_RELEASE_TOKEN || github.token }}
-          BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
         run: |
-          gh release download --repo "${{ github.repository_owner }}/belka-android" \
-            --pattern belka.apk --pattern android-latest.json \
-            --dir "${{ github.workspace }}"
+          mkdir -p build/belka-bin
+          for i in 1 2 3 4 5 6; do
+            gh release download "$GITHUB_REF_NAME" --repo "${{ github.repository_owner }}/belka-android" \
+              --pattern belka.apk --pattern android-latest.json --clobber \
+              --dir build/belka-bin && break
+            echo "android $GITHUB_REF_NAME ещё не опубликован, попытка $i/6"
+            sleep 30
+          done
+          test -s build/belka-bin/belka.apk || { echo "::error::нет belka.apk"; exit 1; }
+          test -s build/belka-bin/android-latest.json || { echo "::error::нет android-latest.json"; exit 1; }
 
       - name: Кэш cargo и zig
         uses: actions/cache@v4
@@ -49,7 +54,7 @@ jobs:
             ${{ runner.os }}-belka-
       - name: Сборка пакета
         env:
-          BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
+          BELKA_APK_FILE: ${{ github.workspace }}/build/belka-bin/belka.apk
         run: sh scripts/build-clearnet.sh dist
 
       - name: Публикация в Releases (по тегу)

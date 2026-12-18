@@ -107,8 +107,10 @@ fi
 
 "$INIT" enable
 "$INIT" start
-# APK сохраняем в каталоге данных сервера всегда: /updates/android ищет его
-# именно там, а флешка может быть не смонтирована. Как в yggdrasil-сборке.
+# Убираем stale-APK, даже если в .run его нет.
+data_dir="$(uci -q get belka.main.data 2>/dev/null || echo /etc/belka/data)"
+update_dir="$data_dir/updates"
+rm -f "$update_dir/belka.apk" "$update_dir/android-latest.json" 2>/dev/null || true
 if [ -f "$HERE/belka.apk" ]; then
 	data_dir="$(uci -q get belka.main.data 2>/dev/null || echo /etc/belka/data)"
 	update_dir="$data_dir/updates"
