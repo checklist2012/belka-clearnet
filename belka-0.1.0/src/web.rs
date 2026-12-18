@@ -43,7 +43,6 @@ pub async fn asset(
         "/app.js" => script(include_str!("../static/app.js")),
         "/i18n.js" => script(include_str!("../static/i18n.js")),
         "/webrtc.js" => script(include_str!("../static/webrtc.js")),
-        "/accent.js" => script(include_str!("../static/accent.js")),
         "/console.js" => script(include_str!("../static/console.js")),
         "/voice-ui.js" => script(include_str!("../static/voice-ui.js")),
         "/voice-media.js" => script(include_str!("../static/voice-media.js")),
@@ -59,7 +58,14 @@ pub async fn asset(
         "/ui.js" => script(include_str!("../static/ui.js")),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    ([(header::CONTENT_TYPE, mime)], content).into_response()
+    // Статика меняется только при сборке — даём браузеру кэшировать её.
+    // Долгий immutable не ставим: в index.html версии скриптов фиксированы
+    // запросом ?v=..., но не все клиенты его обновляют.
+    ([
+        (header::CONTENT_TYPE, mime),
+        (header::CACHE_CONTROL, "public, max-age=86400"),
+        (header::VARY, "Accept-Encoding"),
+    ], content).into_response()
 }
 
 fn script(content: &'static str) -> (&'static str, &'static str) {
