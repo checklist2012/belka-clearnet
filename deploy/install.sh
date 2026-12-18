@@ -137,6 +137,17 @@ if [ -f "$here/updater-clearnet.sh" ]; then
     systemctl enable --now belka-updater.timer >/dev/null 2>&1 || true
 fi
 # Маркеры версии/домена для updater-а: версию берём из android-latest.json пакета.
+# APK для самообновления Android (/updates/android). Старый файл удаляем
+# всегда, даже если пакет пришёл без APK, иначе сервер спамит обновлением.
+data_dir="${BELKA_DATA_DIR:-/var/lib/belka-clearnet}"
+update_dir="$data_dir/updates"
+rm -f "$update_dir/belka.apk" "$update_dir/android-latest.json" 2>/dev/null || true
+if [ -f "$here/belka.apk" ]; then
+    mkdir -p "$update_dir"
+    install -m 644 "$here/belka.apk" "$update_dir/belka.apk"
+    [ -f "$here/android-latest.json" ] && install -m 644 "$here/android-latest.json" "$update_dir/android-latest.json"
+fi
+
 if [ -f "$here/version.txt" ]; then
 	ver=$(cat "$here/version.txt")
 	ver=${ver#v}
@@ -171,13 +182,17 @@ https://$DOMAIN {
 }
 EOF
     check=$(mktemp /etc/caddy/.belka-check.XXXXXX)
-    trap 'rm -f "$check" "$stage/site"; rmdir "$stage"' EXIT
+    # Один trap на все временные файлы (второй перезаписал бы первый).
+    trap 'rm -f "$check" "$stage/site" "$stage/check" "$stage/Caddyfile"; rmdir "$stage"' EXIT
     awk -v existing="$import" -v staged="import $stage/site" '
         $0 == existing { print staged; found = 1; next }
         { print }
         END { if (!found) { print ""; print staged } }
     ' "$config" > "$check"
-    caddy validate --config "$check" --adapter caddyfile
+    if ! caddy validate --config "$check" --adapter caddyfile; then
+        echo "Caddy config invalid — falling back to IP mode." >&2
+        want_domain=0
+    fi
     install -m 644 "$stage/site" "$site"
     if ! grep -Fxq "$import" "$config"; then
         printf '\n%s\n' "$import" >> "$config"

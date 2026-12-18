@@ -1,8 +1,8 @@
 #!/bin/sh
 # Belka Clearnet на чистый VPS одной командой:
 #
-#   curl -fsSL https://raw.githubusercontent.com/<checklist2012>/belka-clearnet/main/install.sh | sh -s -- chat.example.org
-#   curl -fsSL https://raw.githubusercontent.com/<checklist2012>/belka-clearnet/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh -s -- chat.example.org
+#   curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/install.sh | sh
 #
 # Всё ставит сам и ни о чём не спрашивает. Режимы HTTPS (BELKA_MODE=auto|domain|ip):
 #   domain — Caddy + Let's Encrypt на 443 по домену (аргумент, BELKA_DOMAIN или автоопределение);
@@ -12,7 +12,7 @@
 # Нужен только root на Debian/Ubuntu x86_64.
 #
 # Настройка без правок файла: BELKA_REPO=owner/belka-clearnet,
-# BELKA_RELEASE=v1.2.3 (по умолчанию latest), BELKA_MODE=ip|domain|auto.
+# BELKA_RELEASE=v2.46 (по умолчанию latest), BELKA_MODE=ip|domain|auto.
 set -eu
 
 # Владелец репозитория: замени checklist2012 на свой GitHub-аккаунт при первом запуске.
