@@ -29,6 +29,16 @@ else's cloud. Registration needs only a nickname and a password — no e-mail,
 no phone number. Below: what Belka can do from a user's perspective first,
 then the architecture and the self-deploying installer.
 
+## What's new in 2.42
+
+- **Group members**: the participant list no longer disappears when reopening a chat, returning from a call or loading older history.
+- **Replies**: the shortened quote is clickable and jumps to the original message with a highlight; keyboard-accessible too.
+- **Reactions**: 👎, 👏 and 🤔 added. Up to 10 different reactions per message; your own are highlighted, clicking again removes only your own reaction.
+- **Tester badge**: new "🧪 Tester" status in profiles plus grant/revoke controls in the admin menu (`POST /admin/users/{id}/badge/grant`).
+- **Layout**: attachment and voice icons no longer stretch into neighbouring controls, including the call button.
+- **Installer**: package extraction on Ubuntu 24 now finds the staged directory automatically; version strings with a `v` prefix are normalized and the OpenWrt TLS helper ships with the package.
+- **Docs**: API reference and READMEs updated for the new functionality.
+
 ## Features
 - **UI in four languages** — Russian, English, Chinese and Hindi; the language follows your system locale or can be picked in settings.
 - **Admin limits & cleanup** — a Belka administrator tunes instance limits (message length, messages per chat before wipe, channels, voice, groups), toggles weekly auto-cleanup and can wipe all messages now; same in Android.

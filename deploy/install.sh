@@ -139,6 +139,7 @@ fi
 # Маркеры версии/домена для updater-а: версию берём из android-latest.json пакета.
 if [ -f "$here/version.txt" ]; then
 	ver=$(cat "$here/version.txt")
+	ver=${ver#v}
 else
 	ver=$(grep -o '"versionName"[[:space:]]*:[[:space:]]*"[^"]*"' "$here/android-latest.json" 2>/dev/null | head -1 | cut -d'"' -f4 || true)
 fi

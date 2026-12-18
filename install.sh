@@ -48,7 +48,7 @@ if [ -z "${BELKA_MODE:-}" ] && [ "${BELKA_MENU:-1}" != 0 ] && { [ -t 0 ] || [ -e
     esac
 fi
 
-PKG=belka-clearnet-x86_64.tar.gz
+PKG="${PKG:-belka-clearnet-x86_64.tar.gz}"
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
@@ -120,8 +120,11 @@ fi
 
 echo "==> unpacking $tarball"
 tar -xzf "$tarball" -C "$work"
-staged="$work/belka-clearnet-ubuntu24-x86_64"
-[ -f "$staged/belka" ] && [ -f "$staged/install.sh" ] || fail "The package has no belka/install.sh — corrupted archive?"
+staged=""
+for candidate in "$work"/*; do
+	if [ -f "$candidate/install.sh" ] && [ -f "$candidate/belka" ]; then staged=$candidate; break; fi
+done
+[ -n "$staged" ] || fail "The package has no belka/install.sh — corrupted archive?"
 
 if [ -n "$DOMAIN" ]; then
 	echo "==> installing Belka for $DOMAIN"
