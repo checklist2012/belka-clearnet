@@ -373,3 +373,7 @@ Android क्लाइंट [belka-android](https://github.com/checklist2012/b
 ## लाइसेंस
 
 MIT — रिपॉज़िटरी रूट में `LICENSE` फ़ाइल देखें।
+
+## इंस्टेंस जोड़ें
+
+इंस्टेंस हर रिपॉज़िटरी के रूट में `instances.json` में हैं। `clearnet` या `ygg` सरणी में `{"name":"नाम","url":"https://..."}` जोड़कर PR भेजें। सर्वर दोनों GitHub файल और डेटा निर्देशिका का स्थानीय `instances.json` पढ़ते हैं; URL डुप्लिकेट हटाए जाते हैं।
