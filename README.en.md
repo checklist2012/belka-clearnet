@@ -29,24 +29,11 @@ else's cloud. Registration needs only a nickname and a password — no e-mail,
 no phone number. Below: what Belka can do from a user's perspective first,
 then the architecture and the self-deploying installer.
 
-## What's new in 2.43
-
-- **Gap-free account numbers**: when an account is deleted, later public numbers shift down (11 becomes 10). The internal id stays unchanged, so old messages, keys and sessions keep working.
-- **Real full delete**: the server now removes reactions, invites, blocks, voice files and live tokens. Self-delete with password/TOTP is available in Android and on the web.
-- **Voice recall**: the sender can delete their voice message for everyone from the context menu; the server removes both the file and the message row.
-- **Update check**: the Android button downloads the APK hosted by the server (data dir or USB flash) again; the update dialog is no longer suppressed after an automatic check.
-- **Patch notes**: admins can delete "What's new" entries.
-## What's new in 2.42
-
-- **Group members**: the participant list no longer disappears when reopening a chat, returning from a call or loading older history.
-- **Replies**: the shortened quote is clickable and jumps to the original message with a highlight; keyboard-accessible too.
-- **Reactions**: 👎, 👏 and 🤔 added. Up to 10 different reactions per message; your own are highlighted, clicking again removes only your own reaction.
-- **Tester badge**: new "🧪 Tester" status in profiles plus grant/revoke controls in the admin menu (`POST /admin/users/{id}/badge/grant`).
-- **Layout**: attachment and voice icons no longer stretch into neighbouring controls, including the call button.
-- **Installer**: package extraction on Ubuntu 24 now finds the staged directory automatically; version strings with a `v` prefix are normalized and the OpenWrt TLS helper ships with the package.
-- **Docs**: API reference and READMEs updated for the new functionality.
-
 ## Features
+- **Messages and reactions**: consecutive messages from one author stack without repeating the nickname; time/date are minimal at the bottom of the bubble. Up to 10 reactions including 👎; reply quotes are clickable.
+- **Calls**: add a friend to a running 1:1 or group call; they receive an incoming call with accept/decline.
+- **Accounts**: public numbers stay gap-free after deletions; the nickname changes independently of the login without breaking E2E or friends; self-delete is available.
+
 - **UI in four languages** — Russian, English, Chinese and Hindi; the language follows your system locale or can be picked in settings.
 - **Admin limits & cleanup** — a Belka administrator tunes instance limits (message length, messages per chat before wipe, channels, voice, groups), toggles weekly auto-cleanup and can wipe all messages now; same in Android.
 - **WebRTC (experimental)** — an administrator enables P2P media with one checkbox; Android and web connect directly (SDP/ICE via `voice_signal`), with the websocket relay as fallback.
@@ -296,7 +283,7 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 A specific version instead of the freshest — env before the command:
-`export BELKA_RELEASE=v2.38` then the same command (export first, because
+`export BELKA_RELEASE=<version>` then the same command (export first, because
 `VAR=x curl … | sh` would only apply the variable to `curl`).
 
 The installer also sets up a daily GitHub auto-updater (a systemd timer on the VPS, cron on the router): new releases are pulled and installed automatically. Turn it off with the "Server auto-update from GitHub" checkbox in the admin settings.
