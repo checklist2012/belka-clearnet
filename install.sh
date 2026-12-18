@@ -12,7 +12,7 @@
 # Нужен только root на Debian/Ubuntu x86_64.
 #
 # Настройка без правок файла: BELKA_REPO=owner/belka-clearnet,
-# BELKA_RELEASE=v2.47 (по умолчанию latest), BELKA_MODE=ip|domain|auto.
+# BELKA_RELEASE=v2.50 (по умолчанию latest), BELKA_MODE=ip|domain|auto.
 set -eu
 
 # Владелец репозитория: замени checklist2012 на свой GitHub-аккаунт при первом запуске.
