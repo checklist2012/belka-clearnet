@@ -256,7 +256,7 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 指定具体版本（而非最新版）——在命令前 export：
-`export BELKA_RELEASE=v2.40` 后执行同一命令（必须先 export，因为
+`export BELKA_RELEASE=v2.54` 后执行同一命令（必须先 export，因为
 `VAR=x curl … | sh` 只会把变量作用于 `curl`）。
 
 ## 从源码手动安装

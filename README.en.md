@@ -283,7 +283,7 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 A specific version instead of the freshest — env before the command:
-`export BELKA_RELEASE=v2.40` then the same command (export first, because
+`export BELKA_RELEASE=v2.54` then the same command (export first, because
 `VAR=x curl … | sh` would only apply the variable to `curl`).
 
 The installer also sets up a daily GitHub auto-updater (a systemd timer on the VPS, cron on the router): new releases are pulled and installed automatically. Turn it off with the "Server auto-update from GitHub" checkbox in the admin settings.
