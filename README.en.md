@@ -38,7 +38,7 @@ then the architecture and the self-deploying installer.
 - **One-click updates** — the admin presses “Install updates from GitHub” in the web or Android settings and the server upgrades itself; no manual VPS scripts.
 - **Web hardening** — Content-Security-Policy, cookies with HttpOnly/SameSite=Strict, Origin validation and protection against open redirects on the HTTP port.
 - **Admin limits & cleanup** — a Belka administrator tunes instance limits (message length, messages per chat before wipe, channels, voice, groups), toggles weekly auto-cleanup and can wipe all messages now; same in Android.
-- **WebRTC (experimental)** — an administrator enables P2P media with one checkbox; Android and web connect directly (SDP/ICE via `voice_signal`), with the websocket relay as fallback.
+- **Two call transports** — WebSocket media relay (primary, works everywhere including Yggdrasil) and WebRTC (P2P, enabled by an administrator; SDP/ICE go through `voice_signal`, with automatic fallback to the relay).
 - **Server auto-updates**: the VPS and router check GitHub daily and install fresh releases themselves; the administrator sees an update reminder and can press "Check GitHub updates now".
 
 - **Servers, channels and direct messages** — like Discord: text channels,
@@ -113,10 +113,10 @@ while the socket was down.
 
 Result: a stolen server database or backup does not reveal your correspondence.
 
-### Calls: WebSocket relay by default, WebRTC as an option
+### Calls: two transports — WebSocket relay and WebRTC
 
 Call media (microphone, camera, screen share, screen audio) by default goes as
-**binary frames through the server media relay over the same WebSocket**:
+**binary frames through a separate WebSocket `/voice-media/{id}` and the server media relay**:
 the server splits audio (PCM 24 kHz) and video (JPEG frames) lanes, fans them
 out, cuts silence with a VAD gate and skips unchanged screen frames. This works
 where classic WebRTC cannot punch through NAT/firewalls — including the
@@ -126,7 +126,7 @@ Set `BELKA_MEDIA_TRANSPORT=webrtc` and clients switch to classic **WebRTC
 peer-to-peer** (ICE servers are handed out only when `BELKA_ICE_SERVERS` /
 `BELKA_TURN_BIND` is set; the VPS has none by default). Signaling is WebSocket
 in both modes.
-Browsers without AudioWorklet fall back to the WebRTC path automatically.
+If WebRTC fails, the client stays on the WebSocket relay (and can switch back).
 
 ### Watch-together (this build only)
 
@@ -409,3 +409,15 @@ If Belka is useful to you, you can support its creators and developers directly 
 ## License
 
 MIT — see the `LICENSE` file at the repository root.
+
+
+---
+
+### Current transport state (correction of older documentation)
+
+Belka has **two working call transports**, not "WebSocket plus an experimental checkbox":
+
+1. **WebSocket relay** — primary path. The control channel `/ws` carries chat events and signaling; media uses a separate WebSocket `/voice-media/{id}` with binary frames (8-byte target id + 1-byte kind + 12-byte IV + AES-GCM). The server splits audio (0/3) and video (1/2), gates silence, drops stale frames, never buffers. Works over Yggdrasil without port forwarding.
+2. **WebRTC** — second path, enabled by an administrator via `media_transport = webrtc` (env `BELKA_MEDIA_TRANSPORT`). SDP/ICE travel inside `voice_signal` as `signal.rtc`. `/rtc-config` provides ICE servers (default STUN, router TURN). On Android WebRTC is receive-only (`caps{send:false,recv:true}`): the microphone always goes over the relay to avoid double audio. If WebRTC fails, the client stays on the relay.
+
+Signaling in both modes is `/ws`. Media is **not** on the same socket.
