@@ -2343,8 +2343,13 @@ async function openConversation(id, label, kind = 'dm') {
     $('#room-invite').classList.toggle('hidden', kind !== 'group');
     $('#room-invite').disabled = kind !== 'group';
     const blockButton = $('#block-user');
-    blockButton.classList.toggle('hidden', kind !== 'dm' || id === null);
-    if (kind === 'dm' && id !== null) syncDmBlockButton(id);
+    const showBlock = kind === 'dm' && id !== null;
+    blockButton.classList.toggle('hidden', !showBlock);
+    if (showBlock) {
+        blockButton.textContent = BelkaI18n.t('Заблокировать');
+        blockButton.dataset.peer = '';
+        syncDmBlockButton(id);
+    }
 
     // Канал мог стать текущим (или перестать быть) — перерисовываем подсветку в сайдбаре.
     BelkaConsole.renderChannels();
@@ -2392,6 +2397,10 @@ async function syncDmBlockButton(conversationId) {
         };
     } catch (error) {
         toast(error.message, 'error');
+    } finally {
+        if (activeConversationKind === 'dm' && activeConversationId === conversationId) {
+            button.classList.remove('hidden');
+        }
     }
 }
 
