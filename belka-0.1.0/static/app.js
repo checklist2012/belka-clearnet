@@ -1997,7 +1997,7 @@ async function deleteConversationWithConfirm(id, label, what = 'диалог') {
             : 'Удалить диалог безвозвратно? Сообщения и вся информация будут удалены с сервера у всех участников.')}</p>`,
         actions: [
             { label: 'Отмена', value: null },
-            { label: `Удалить ${what}`, value: 'delete', kind: 'danger' },
+            { label: BelkaI18n.t(what === 'группу' ? 'Удалить группу' : 'Удалить диалог'), value: 'delete', kind: 'danger' },
         ],
         focusInput: false,
     });
@@ -2368,6 +2368,17 @@ async function syncDmBlockButton(conversationId) {
         const profileResponse = await api(`/users/${peer.user_id}/profile`);
         const profile = profileResponse.ok ? await profileResponse.json() : {};
         const blocked = Boolean(profile.blocked_by_me);
+        // Blocking is only allowed for friends; already blocked users stay visible
+        // so they can be unblocked.
+        if (!blocked) {
+            const friendsResponse = await api('/friends');
+            const friends = friendsResponse.ok ? await friendsResponse.json() : [];
+            if (!friends.some((friend) => Number(friend.id) === peer.user_id)) {
+                button.classList.add('hidden');
+                button.dataset.peer = '';
+                return;
+            }
+        }
         button.textContent = BelkaI18n.t(blocked ? 'Разблокировать' : 'Заблокировать');
         button.onclick = async () => {
             const shouldBlock = !blocked;
@@ -4211,11 +4222,13 @@ $('#adm-install-updates')?.addEventListener('click', async () => {
     const status = $('#adm-status');
     if (status) status.textContent = 'Установка обновлений…';
     try {
-        const res = await api('/admin/install-update', 'POST', {});
+        const res = await api('/admin/install-update?force=1', 'POST', {});
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || 'Не удалось установить обновления');
-        if (status) status.textContent = 'Обновления установлены';
-        void forceCheckUpdates();
+        // Do not overwrite the installer result with a version check: that made
+        // the button look like a duplicate of "Check GitHub updates".
+        if (status) status.textContent = BelkaI18n.t('Обновление запущено');
+        toast(BelkaI18n.t('Обновление запущено'), 'info');
     } catch (error) {
         if (status) status.textContent = String(error.message || error);
     }

@@ -37,7 +37,7 @@ API="https://api.github.com/repos/$REPO/releases/latest"
 latest=$(fetch "$API" 2>/dev/null | grep -o '"tag_name": "[^"]*"' | head -1 | cut -d'"' -f4 || true)
 [ -n "$latest" ] || exit 0
 cur=$(cat "$VERSION_FILE" 2>/dev/null || echo none)
-[ "$latest" = "$cur" ] && exit 0
+[ "$latest" = "$cur" ] && [ "${BELKA_FORCE_UPDATE:-0}" != 1 ] && exit 0
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
