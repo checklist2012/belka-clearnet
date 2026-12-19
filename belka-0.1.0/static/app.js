@@ -2368,17 +2368,8 @@ async function syncDmBlockButton(conversationId) {
         const profileResponse = await api(`/users/${peer.user_id}/profile`);
         const profile = profileResponse.ok ? await profileResponse.json() : {};
         const blocked = Boolean(profile.blocked_by_me);
-        // Blocking is only allowed for friends; already blocked users stay visible
-        // so they can be unblocked.
-        if (!blocked) {
-            const friendsResponse = await api('/friends');
-            const friends = friendsResponse.ok ? await friendsResponse.json() : [];
-            if (!friends.some((friend) => Number(friend.id) === peer.user_id)) {
-                button.classList.add('hidden');
-                button.dataset.peer = '';
-                return;
-            }
-        }
+        // Block is available in every DM, including people who are not friends.
+        button.classList.remove('hidden');
         button.textContent = BelkaI18n.t(blocked ? 'Разблокировать' : 'Заблокировать');
         button.onclick = async () => {
             const shouldBlock = !blocked;
