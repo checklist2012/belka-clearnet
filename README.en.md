@@ -31,6 +31,7 @@ then the architecture and the self-deploying installer.
 
 ## Features
 - **UI in four languages** — Russian, English, Chinese and Hindi; the language follows your system locale or can be picked in settings.
+- **Server call invitations** — invite a friend from a server voice channel; they get an accept/decline prompt and joining puts them straight into the server and that voice call. Group invites now honestly say “Invitation sent to the group!”.
 - **Three interface themes** — brown Belka (default), green and blue; square geometry and Belka-styled checkboxes. Pick the theme in settings; it applies instantly.
 - **A cleaner chat** — reactions and replies with jump-to-original, emoji avatar chips beside bubbles, date and time (`18.12.26 10:12`) inside the bubble, consecutive posts from one author stacked without repeating the nickname.
 - **Instance protections** — at most two accounts per IP (IPv4 on Clearnet, IPv6 on Yggdrasil), the first registered user becomes admin with no code, and the nickname can change once an hour. The “Invisible” status hides your presence from others.
@@ -282,7 +283,7 @@ curl -fsSL https://raw.githubusercontent.com/checklist2012/belka-clearnet/main/i
 ```
 
 A specific version instead of the freshest — env before the command:
-`export BELKA_RELEASE=v2.38` then the same command (export first, because
+`export BELKA_RELEASE=v2.40` then the same command (export first, because
 `VAR=x curl … | sh` would only apply the variable to `curl`).
 
 The installer also sets up a daily GitHub auto-updater (a systemd timer on the VPS, cron on the router): new releases are pulled and installed automatically. Turn it off with the "Server auto-update from GitHub" checkbox in the admin settings.
