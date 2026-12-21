@@ -35,11 +35,23 @@ fetch() {
     fi
 }
 
+version_gt() {
+    awk -v a="$1" -v b="$2" 'BEGIN{n=split(a,x,".");m=split(b,y,".");for(i=1;i<=n||i<=m;i++){xi=(i<=n?x[i]:0)+0;yi=(i<=m?y[i]:0)+0;if(xi>yi)exit 0;if(xi<yi)exit 1}exit 1}'
+}
+asset_url() {
+    grep -o "\"browser_download_url\": \"[^\"]*/$1\"" | head -1 | cut -d'"' -f4
+}
+
 API="https://api.github.com/repos/$REPO/releases/latest"
-latest=$(fetch "$API" 2>/dev/null | grep -o '"tag_name": "[^"]*"' | head -1 | cut -d'"' -f4 || true)
+release_json=$(fetch "$API" 2>/dev/null || true)
+[ -n "$release_json" ] || exit 0
+latest=$(printf '%s' "$release_json" | grep -o '"tag_name": "[^"]*"' | head -1 | cut -d'"' -f4 || true)
 [ -n "$latest" ] || exit 0
 cur=$(cat "$VERSION_FILE" 2>/dev/null || echo none)
 [ "$latest" = "$cur" ] && [ "${BELKA_FORCE_UPDATE:-0}" != 1 ] && exit 0
+if [ "$cur" != "none" ] && [ "${BELKA_FORCE_UPDATE:-0}" != 1 ]; then
+    version_gt "${latest#v}" "${cur#v}" || { echo "belka-updater: refusing downgrade $cur -> $latest" >&2; exit 1; }
+fi
 
 LOCK_DIR=/run/belka-updater.lock
 mkdir -p /run 2>/dev/null || true
@@ -49,9 +61,26 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
-url=$(fetch "$API" 2>/dev/null | grep -o "\"browser_download_url\": \"[^\"]*$ASSET\"" | head -1 | cut -d'"' -f4 || true)
-[ -n "$url" ] || exit 0
+url=$(printf '%s' "$release_json" | asset_url "$ASSET")
+manifest_url=$(printf '%s' "$release_json" | asset_url "release-manifest.json")
+sig_url=$(printf '%s' "$release_json" | asset_url "release-manifest.sig")
+[ -n "$url" ] && [ -n "$manifest_url" ] && [ -n "$sig_url" ] || { echo "belka-updater: release has no signed manifest" >&2; exit 1; }
+fetch "$manifest_url" > "$work/release-manifest.json"
+fetch "$sig_url" > "$work/release-manifest.sig"
+# Проверяем Ed25519-подпись манифеста установленным бинарником ДО распаковки.
+if ! /usr/local/lib/belka-clearnet/belka --verify-release "$work/release-manifest.json" "$work/release-manifest.sig"; then
+    echo "belka-updater: manifest signature verification failed" >&2
+    exit 1
+fi
+m_asset=$(grep -o '"asset":"[^"]*"' "$work/release-manifest.json" | cut -d'"' -f4)
+m_ver=$(grep -o '"version":"[^"]*"' "$work/release-manifest.json" | cut -d'"' -f4)
+m_sha=$(grep -o '"sha256":"[^"]*"' "$work/release-manifest.json" | cut -d'"' -f4)
+m_size=$(grep -o '"size":[0-9]*' "$work/release-manifest.json" | cut -d: -f2)
+[ "$m_asset" = "$ASSET" ] && [ "v$m_ver" = "$latest" ] || { echo "belka-updater: manifest does not match release/asset" >&2; exit 1; }
 fetch "$url" > "$work/$ASSET"
+got_sha=$(sha256sum "$work/$ASSET" | awk '{print $1}')
+got_size=$(wc -c < "$work/$ASSET" | tr -d ' ')
+[ "$got_sha" = "$m_sha" ] && [ "$got_size" = "$m_size" ] || { echo "belka-updater: package hash/size mismatch" >&2; exit 1; }
 tar -xzf "$work/$ASSET" -C "$work"
 staged="$work/belka-clearnet-ubuntu24-x86_64"
 [ -f "$staged/install.sh" ] || { echo "belka-updater: no install.sh in the tarball" >&2; exit 1; }
