@@ -49,7 +49,7 @@ latest=$(printf '%s' "$release_json" | grep -o '"tag_name": "[^"]*"' | head -1 |
 [ -n "$latest" ] || exit 0
 cur=$(cat "$VERSION_FILE" 2>/dev/null || echo none)
 [ "$latest" = "$cur" ] && [ "${BELKA_FORCE_UPDATE:-0}" != 1 ] && exit 0
-if [ "$cur" != "none" ] && [ "${BELKA_FORCE_UPDATE:-0}" != 1 ]; then
+if [ "$cur" != "none" ] && [ "$latest" != "$cur" ]; then
     version_gt "${latest#v}" "${cur#v}" || { echo "belka-updater: refusing downgrade $cur -> $latest" >&2; exit 1; }
 fi
 
@@ -77,7 +77,8 @@ m_ver=$(grep -o '"version":"[^"]*"' "$work/release-manifest.json" | cut -d'"' -f
 m_sha=$(grep -o '"sha256":"[^"]*"' "$work/release-manifest.json" | cut -d'"' -f4)
 m_size=$(grep -o '"size":[0-9]*' "$work/release-manifest.json" | cut -d: -f2)
 [ "$m_asset" = "$ASSET" ] && [ "v$m_ver" = "$latest" ] || { echo "belka-updater: manifest does not match release/asset" >&2; exit 1; }
-fetch "$url" > "$work/$ASSET"
+case "$m_size" in ''|*[!0-9]*) echo "belka-updater: invalid package size" >&2; exit 1 ;; esac
+(ulimit -f "$(( (m_size + 511) / 512 ))"; fetch "$url") > "$work/$ASSET"
 got_sha=$(sha256sum "$work/$ASSET" | awk '{print $1}')
 got_size=$(wc -c < "$work/$ASSET" | tr -d ' ')
 [ "$got_sha" = "$m_sha" ] && [ "$got_size" = "$m_size" ] || { echo "belka-updater: package hash/size mismatch" >&2; exit 1; }
@@ -90,15 +91,26 @@ pkg_ver=$(cat "$staged/version.txt" 2>/dev/null || true)
 
 domain=$(cat "$DOMAIN_FILE" 2>/dev/null || echo "")
 if [ -n "$domain" ]; then
-    sh "$staged/install.sh" "$domain"
+    BELKA_DEFER_VERSION=1 sh "$staged/install.sh" "$domain"
 else
-    BELKA_MODE=ip sh "$staged/install.sh"
+    BELKA_DEFER_VERSION=1 BELKA_MODE=ip sh "$staged/install.sh"
 fi
 install -d -m 755 "$DATA_DIR/updates"
 if [ -f "$staged/belka.apk" ]; then
     install -m 644 "$staged/belka.apk" "$DATA_DIR/updates/belka.apk"
     [ -f "$staged/android-latest.json" ] && install -m 644 "$staged/android-latest.json" "$DATA_DIR/updates/android-latest.json"
 fi
-printf '%s' "$latest" > "$VERSION_FILE.tmp" && mv "$VERSION_FILE.tmp" "$VERSION_FILE"
-systemctl restart belka-clearnet.service || true
+systemctl restart belka-clearnet.service
+ready=0
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    if systemctl is-active --quiet belka-clearnet.service &&
+       curl -fsS --max-time 2 http://127.0.0.1:18743/stats >/dev/null; then
+        ready=1
+        break
+    fi
+    sleep 1
+done
+[ "$ready" = 1 ] || { echo "belka-updater: new service did not become ready" >&2; exit 1; }
+printf '%s' "$latest" > "$VERSION_FILE.tmp"
+mv -f "$VERSION_FILE.tmp" "$VERSION_FILE"
 echo "Belka updated to $latest"

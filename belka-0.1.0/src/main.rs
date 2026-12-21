@@ -66,7 +66,7 @@ struct AppState {
     // а все WebSocket-клиенты его получают.
     // Events are shared as Arc<str>: every WebSocket subscriber clones the
     // cheap pointer instead of a fresh String allocation per event.
-    tx: broadcast::Sender<Arc<str>>,
+    tx: Realtime,
     // Активные голосовые комнаты: conversation_id -> участники.
     voice_users: Arc<Mutex<HashMap<i64, HashMap<i64, VoiceSeat>>>>,
     // Активные звонки: не более одного звонка на личную переписку.
@@ -266,7 +266,7 @@ async fn main() {
             private_key_wrapped   TEXT NOT NULL,
             key_salt              TEXT NOT NULL,
             key_iv                TEXT NOT NULL,
-            avatar_emoji          TEXT NOT NULL UNIQUE,
+            avatar_emoji          TEXT NOT NULL,
             totp_secret           TEXT,
             totp_enabled          INTEGER NOT NULL DEFAULT 0,
             totp_last_step        INTEGER NOT NULL DEFAULT -1,
@@ -277,6 +277,8 @@ async fn main() {
     .execute(&pool)
     .await
     .unwrap();
+
+    migrate_avatar_constraint(&pool).await.expect("migrate users.avatar_emoji");
 
     sqlx::query(
         "CREATE TABLE IF NOT EXISTS registration_ips (
@@ -973,7 +975,7 @@ async fn main() {
 
     // Канал рассылки сообщений. Число 100 — размер буфера:
     // сколько сообщений удерживать, если клиент отстал.
-    let (tx, _rx) = broadcast::channel::<Arc<str>>(4096);
+    let tx = Realtime::default();
     // Precompute a dummy Argon2 hash so login timing does not reveal whether
     // an account exists (missing accounts still pay one password verification).
     if let Ok(hash) = tokio::task::spawn_blocking(|| {
@@ -1433,7 +1435,7 @@ async fn register(
         if !constant_time_eq(provided.as_bytes(), expected.as_bytes()) {
             return Err((
                 StatusCode::FORBIDDEN,
-                "Введите код первого администратора (BELKA_BOOTSTRAP_CODE из установки сервера)"
+                "bootstrap_required: Введите код первого администратора (BELKA_BOOTSTRAP_CODE из установки сервера)"
                     .to_string(),
             ));
         }
@@ -1546,6 +1548,39 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
+async fn migrate_avatar_constraint(pool: &sqlx::SqlitePool) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let schema: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'users'")
+            .fetch_one(&mut *tx).await?;
+    if schema.contains("avatar_emoji          TEXT NOT NULL UNIQUE") {
+        let replacement = schema
+            .replacen("CREATE TABLE users", "CREATE TABLE users_new", 1)
+            .replacen("avatar_emoji          TEXT NOT NULL UNIQUE", "avatar_emoji TEXT NOT NULL", 1);
+        let sequence: Option<i64> =
+            sqlx::query_scalar("SELECT seq FROM sqlite_sequence WHERE name = 'users'")
+                .fetch_optional(&mut *tx).await?;
+        sqlx::query(&replacement).execute(&mut *tx).await?;
+        for sql in [
+            "INSERT INTO users_new SELECT * FROM users",
+            "DROP TABLE users",
+            "ALTER TABLE users_new RENAME TO users",
+        ] {
+            sqlx::query(sql).execute(&mut *tx).await?;
+        }
+        if let Some(sequence) = sequence {
+            sqlx::query("INSERT INTO sqlite_sequence (name, seq)
+                         SELECT 'users', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'users')")
+                .bind(sequence).execute(&mut *tx).await?;
+            sqlx::query("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'users'")
+                .bind(sequence).execute(&mut *tx).await?;
+        }
+    }
+    sqlx::query("CREATE INDEX IF NOT EXISTS users_avatar ON users(avatar_emoji)")
+        .execute(&mut *tx).await?;
+    tx.commit().await
+}
+
 async fn unique_avatar(conn: &mut sqlx::SqliteConnection) -> Result<String, (StatusCode, String)> {
     const EMOJI: &[&str] = &[
         "🐻", "🐼", "🦊", "🐸", "🐵", "🐧", "🦉", "🐺", "🐱", "🐶", "🦄", "🐙", "🦋", "🐝", "🐢",
@@ -1554,10 +1589,15 @@ async fn unique_avatar(conn: &mut sqlx::SqliteConnection) -> Result<String, (Sta
         "🦑", "🐠", "🐡", "🌻", "🌙", "⭐", "🔥", "💎", "🍀", "🍄", "🍓", "🍉", "🥝", "🍋", "🥑",
         "🎧", "🎨", "🎲", "🪁", "🚀", "🛸", "🎸", "🎹", "⚡", "🌈", "🧩", "🪐",
     ];
-    let used: Vec<String> = sqlx::query_scalar("SELECT avatar_emoji FROM users")
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(db_err)?;
+    let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+        "SELECT DISTINCT avatar_emoji FROM users WHERE avatar_emoji IN (",
+    );
+    let mut values = query.separated(", ");
+    for emoji in EMOJI {
+        values.push_bind(*emoji);
+    }
+    values.push_unseparated(")");
+    let used: Vec<String> = query.build_query_scalar().fetch_all(&mut *conn).await.map_err(db_err)?;
     let used: std::collections::HashSet<&str> = used.iter().map(String::as_str).collect();
     let mut start = (OsRng.next_u32() as usize) % EMOJI.len();
     for _ in 0..EMOJI.len() {
@@ -7169,7 +7209,7 @@ async fn handle_socket(
     static NEXT_SOCKET: AtomicU64 = AtomicU64::new(1);
     let socket_id = NEXT_SOCKET.fetch_add(1, Ordering::Relaxed);
     // Подписываемся на канал рассылки.
-    let mut rx = state.tx.subscribe();
+    let mut rx = state.tx.subscribe(user_id);
     let first_socket = {
         let mut online = state.online.lock().await;
         let count = online.entry(user_id).or_default();
@@ -7185,7 +7225,7 @@ async fn handle_socket(
         tokio::select! {
             _ = auth_tick.tick() => {
                 if last_input.elapsed() > Duration::from_secs(60)
-                    || socket.send(WsMessage::Ping(Default::default())).await.is_err()
+                    || !write_ws(&mut socket, WsMessage::Ping(Default::default())).await
                     || matches!(user_from_token(&token, &state.pool).await, Err((StatusCode::UNAUTHORIZED, _)))
                 {
                     break;
@@ -7221,7 +7261,7 @@ async fn handle_socket(
                                     .iter()
                                     .any(|kind| raw_event.contains(&format!("\"type\":\"{kind}\"")));
                                 if !special {
-                                    if socket.send(WsMessage::Text(raw_event.to_string().into())).await.is_err() {
+                                    if !write_ws(&mut socket, WsMessage::Text(raw_event.to_string().into())).await {
                                         break;
                                     }
                                     continue;
@@ -7267,7 +7307,7 @@ async fn handle_socket(
                                     break;
                                 }
                                 let event = envelope.event.to_string();
-                                if socket.send(WsMessage::Text(event.into())).await.is_err() {
+                                if !write_ws(&mut socket, WsMessage::Text(event.into())).await {
                                     // Клиент отключился — выходим.
                                     break;
                                 }
@@ -7276,8 +7316,7 @@ async fn handle_socket(
                     }
                     // При переподключении клиент перечитает историю.
                     Err(broadcast::error::RecvError::Lagged(skipped)) => {
-                        // Всплеск событий (начало звонка, presence) не должен
-                        // рвать соединение: переподписываемся и продолжаем.
+                        // Клиенты перечитывают состояние при переподключении.
                         // lagged-события приflake'ygg-сети могут прилетать тысячами —
                         // логируем не чаще раза в минуту, иначе RAM-диск роутера забьётся.
                         {
@@ -7291,7 +7330,7 @@ async fn handle_socket(
                                 eprintln!("Belka: WebSocket lag, skipped {skipped} events");
                             }
                         }
-                        rx = state.tx.subscribe();
+                        break;
                     }
                     Err(broadcast::error::RecvError::Closed) => break,
                 }
@@ -7318,6 +7357,8 @@ async fn handle_socket(
         }
     }
 
+    drop(rx);
+    state.tx.remove_idle(user_id);
     let last_socket = {
         let mut online = state.online.lock().await;
         let empty = online.get_mut(&user_id)
@@ -7634,8 +7675,12 @@ async fn leave_voice_socket(state: &AppState, user_id: i64, conversation_id: i64
     watch::left(state, conversation_id, user_id).await;
 }
 
+async fn write_ws(socket: &mut WebSocket, message: WsMessage) -> bool {
+    matches!(tokio::time::timeout(Duration::from_secs(3), socket.send(message)).await, Ok(Ok(())))
+}
+
 async fn send_ws_event(socket: &mut WebSocket, event: serde_json::Value) {
-    let _ = socket.send(WsMessage::Text(event.to_string().into())).await;
+    let _ = write_ws(socket, WsMessage::Text(event.to_string().into())).await;
 }
 
 // ============================================================
@@ -8676,12 +8721,10 @@ async fn public_stats(
     static STATS_CACHE: std::sync::OnceLock<Mutex<Option<(tokio::time::Instant, serde_json::Value)>>> =
         std::sync::OnceLock::new();
     let cache = STATS_CACHE.get_or_init(|| Mutex::new(None));
-    {
-        let guard = cache.lock().await;
-        if let Some((at, value)) = guard.as_ref() {
-            if at.elapsed() < Duration::from_secs(10) {
-                return Ok(Json(value.clone()));
-            }
+    let mut guard = cache.lock().await;
+    if let Some((at, value)) = guard.as_ref() {
+        if at.elapsed() < Duration::from_secs(10) {
+            return Ok(Json(value.clone()));
         }
     }
     let users: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users")
@@ -8701,10 +8744,7 @@ async fn public_stats(
         "servers": servers.0,
         "messages": messages.0,
     });
-    {
-        let mut guard = cache.lock().await;
-        *guard = Some((tokio::time::Instant::now(), value.clone()));
-    }
+    *guard = Some((tokio::time::Instant::now(), value.clone()));
     Ok(Json(value))
 }
 
@@ -9012,13 +9052,33 @@ fn db_err(error: sqlx::Error) -> (StatusCode, String) {
 }
 
 // Публикует событие в общий канал; WebSocket пересылает его только указанным пользователям.
-fn broadcast(tx: &broadcast::Sender<Arc<str>>, recipients: Vec<i64>, event: serde_json::Value) {
-    // Конверт собирается вручную: event сериализуется один раз, а дерево
-    // {"recipients":…,"event":…} не строится. Потребитель в handle_socket
-    // умеет разрезать такой конверт без полного парсинга JSON.
-    let event = serde_json::to_string(&event).unwrap_or_else(|_| "{}".to_string());
-    let envelope = format!("{{\"recipients\":{:?},\"event\":{}}}", recipients, event);
-    let _ = tx.send(Arc::from(envelope));
+type UserQueues = HashMap<i64, broadcast::Sender<Arc<str>>>;
+
+#[derive(Clone, Default)]
+struct Realtime(Arc<std::sync::Mutex<UserQueues>>);
+
+impl Realtime {
+    fn subscribe(&self, user: i64) -> broadcast::Receiver<Arc<str>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+            .entry(user).or_insert_with(|| broadcast::channel(512).0).subscribe()
+    }
+
+    fn remove_idle(&self, user: i64) {
+        let mut users = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        if users.get(&user).is_some_and(|queue| queue.receiver_count() == 0) {
+            users.remove(&user);
+        }
+    }
+}
+
+fn broadcast(tx: &Realtime, mut recipients: Vec<i64>, event: serde_json::Value) {
+    recipients.sort_unstable();
+    recipients.dedup();
+    let envelope: Arc<str> = format!("{{\"recipients\":{:?},\"event\":{}}}", recipients, event).into();
+    let users = tx.0.lock().unwrap_or_else(|error| error.into_inner());
+    for queue in recipients.iter().filter_map(|id| users.get(id)) {
+        let _ = queue.send(envelope.clone());
+    }
 }
 
 /// Записывает системное сообщение о звонке в личку/группу и рассылает его.

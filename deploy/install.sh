@@ -142,7 +142,7 @@ if [ -f "$here/version.txt" ]; then
 else
 	ver=$(grep -o '"versionName"[[:space:]]*:[[:space:]]*"[^"]*"' "$here/android-latest.json" 2>/dev/null | head -1 | cut -d'"' -f4 || true)
 fi
-if [ -n "$ver" ]; then
+if [ -n "$ver" ] && [ "${BELKA_DEFER_VERSION:-0}" != 1 ]; then
 	mkdir -p "$(dirname /etc/belka-clearnet/version)"
 	printf 'v%s' "$ver" > /etc/belka-clearnet/version
 fi

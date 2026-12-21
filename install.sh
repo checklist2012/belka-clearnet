@@ -88,6 +88,7 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 command -v curl >/dev/null 2>&1 || { apt-get update && apt-get install -y --no-install-recommends curl ca-certificates; }
 command -v openssl >/dev/null 2>&1 || apt-get install -y --no-install-recommends openssl || true
+command -v openssl >/dev/null 2>&1 || fail "OpenSSL is required to verify the release."
 command -v tar >/dev/null 2>&1 || apt-get install -y --no-install-recommends tar
 
 work=$(mktemp -d)
@@ -117,6 +118,36 @@ if [ -z "$tarball" ]; then
 	tarball="$work/$PKG"
 	curl -fsSL "$url" -o "$tarball" || fail "Failed to download $url (is the release published?)"
 fi
+
+manifest_dir=$(dirname -- "$tarball")
+if [ "$tarball" = "$work/$PKG" ]; then
+    release_path="download/$BELKA_RELEASE"
+    [ "$BELKA_RELEASE" != latest ] || release_path=latest/download
+    for asset in release-manifest.json release-manifest.sig; do
+        curl -fsSL --max-filesize 16384 \
+            "https://github.com/$BELKA_REPO/releases/$release_path/$asset" -o "$work/$asset" ||
+            fail "Failed to fetch $asset."
+    done
+fi
+manifest="$manifest_dir/release-manifest.json"
+signature="$manifest_dir/release-manifest.sig"
+[ -s "$manifest" ] && [ -s "$signature" ] || fail "The package requires its signed release manifest."
+cat > "$work/release-key.pem" <<'PEM'
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA38KkajKFkAA0ZkL+TFX5nr5MFApiGx+gzpZLerFseDQ=
+-----END PUBLIC KEY-----
+PEM
+openssl base64 -d -A -in "$signature" -out "$work/signature.bin"
+openssl pkeyutl -verify -pubin -inkey "$work/release-key.pem" -rawin \
+    -in "$manifest" -sigfile "$work/signature.bin" >/dev/null || fail "Invalid release signature."
+m_asset=$(sed -n 's/.*"asset":"\([^"]*\)".*/\1/p' "$manifest")
+m_sha=$(sed -n 's/.*"sha256":"\([0-9a-f]*\)".*/\1/p' "$manifest")
+m_size=$(sed -n 's/.*"size":\([0-9]*\).*/\1/p' "$manifest")
+m_ver=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$manifest")
+[ "$m_asset" = "$PKG" ] && [ -n "$m_ver" ] &&
+    { [ "$BELKA_RELEASE" = latest ] || [ "$BELKA_RELEASE" = "v$m_ver" ]; } &&
+    [ "$(sha256sum "$tarball" | awk '{print $1}')" = "$m_sha" ] &&
+    [ "$(wc -c < "$tarball" | tr -d ' ')" = "$m_size" ] || fail "The package does not match the signed manifest."
 
 echo "==> unpacking $tarball"
 tar -xzf "$tarball" -C "$work"
