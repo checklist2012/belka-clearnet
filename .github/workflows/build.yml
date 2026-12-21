@@ -24,16 +24,17 @@ jobs:
         with:
           version: 0.15.2
 
-      # APK для /updates/android подхватывается из свежего релиза belka-android.
-      - name: Android APK из belka-android (если есть)
-        continue-on-error: true
+      # APK для /updates/android берётся из свежего публичного релиза belka-android
+      # (порядок релизов: сначала Android, потом сервер). GITHUB_TOKEN ограничен
+      # текущим репозиторием, поэтому скачиваем обычным HTTPS-запросом.
+      - name: Android APK из belka-android
         env:
-          GH_TOKEN: ${{ secrets.ANDROID_RELEASE_TOKEN || github.token }}
           BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
         run: |
-          gh release download --repo "${{ github.repository_owner }}/belka-android" \
-            --pattern belka.apk --pattern android-latest.json \
-            --dir "${{ github.workspace }}"
+          base="https://github.com/${{ github.repository_owner }}/belka-android/releases/latest/download"
+          curl --retry 3 -fsSL "$base/belka.apk" -o "$BELKA_APK_FILE"
+          curl --retry 3 -fsSL "$base/android-latest.json" -o "${{ github.workspace }}/android-latest.json"
+          test -s "$BELKA_APK_FILE"
 
       - name: Кэш cargo и zig
         uses: actions/cache@v4
