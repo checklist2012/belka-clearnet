@@ -798,9 +798,9 @@ async fn main() {
             "Исправлен hover интерфейса звонка при демонстрации экрана.\nСигналинг стал легче: меньше трафика и нагрузки.\nУскорена передача кадров видео.",
         ),
         (
-            "2.59",
-            "Экономия трафика и безопасность",
-            "Камера и демонстрация экрана на сайте плавнее: до 30 кадров/с с адаптивным бюджетом байт — трафик не растёт. Усилена безопасность: PIN-сертификат Yggdrasil в Android, защита голосовых и обновлений, защита от подбора аккаунтов и спама, оптимизированы запросы и память сервера. Версия Android 2.59, код 82.",
+            "2.60",
+            "Сквозное шифрование файлов",
+            "Новые голосовые сообщения и вложения шифруются на клиенте до загрузки. Вложения хранятся на сервере зашифрованными и удаляются вместе с сообщением. Старые GoFile-ссылки и голосовые остаются доступными без сквозного шифрования. Версия Android 2.60, код 83.",
         ),
         (
             "2.58",
@@ -959,7 +959,7 @@ async fn main() {
     let stored_versions: Vec<String> = sqlx::query_scalar("SELECT version FROM patch_notes")
         .fetch_all(&pool).await.unwrap_or_default();
     for version in stored_versions {
-        if version_tuple(&version).is_some_and(|value| value > (2, 59, 0)) {
+        if version_tuple(&version).is_some_and(|value| value > (2, 60, 0)) {
             sqlx::query("DELETE FROM patch_notes WHERE version = ?")
                 .bind(version).execute(&pool).await.unwrap();
         }
@@ -6152,7 +6152,7 @@ fn instances_file_cached(
 
 /// Версия этого сервера. Поддерживать вровень с релизом (тот же номер,
 /// что у Android versionName), сверяется в /admin/update-check.
-const SERVER_VERSION: &str = "2.59";
+const SERVER_VERSION: &str = "2.60";
 
 fn version_tuple(text: &str) -> Option<(u64, u64, u64)> {
     let clean = text.trim().trim_start_matches('v');
