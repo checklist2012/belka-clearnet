@@ -134,7 +134,7 @@ signature="$manifest_dir/release-manifest.sig"
 [ -s "$manifest" ] && [ -s "$signature" ] || fail "The package requires its signed release manifest."
 cat > "$work/release-key.pem" <<'PEM'
 -----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEA38KkajKFkAA0ZkL+TFX5nr5MFApiGx+gzpZLerFseDQ=
+MCowBQYDK2VwAyEA6x3kxfUrAtzmonKopYRN/deTxeOfrz8jPjrNalVo5Wk=
 -----END PUBLIC KEY-----
 PEM
 openssl base64 -d -A -in "$signature" -out "$work/signature.bin"
