@@ -24,7 +24,9 @@ if [ "$(cat "$DATA_DIR/auto-update" 2>/dev/null || echo 1)" = 0 ]; then exit 0; 
 fetch() {
     if command -v curl >/dev/null 2>&1; then
         if [ -r "$TOKEN_FILE" ]; then
-            curl -fsSL -H "Authorization: Bearer $(cat "$TOKEN_FILE")" "$1"
+            # Токен передаём curl через конфиг со stdin, а не аргументом:
+            # иначе он виден в /proc/<pid>/cmdline и ps.
+            printf 'header = "Authorization: Bearer %s"\n' "$(cat "$TOKEN_FILE" | tr -d '\r\n')" | curl -fsSL -K - "$1"
         else
             curl -fsSL "$1"
         fi
@@ -39,14 +41,23 @@ latest=$(fetch "$API" 2>/dev/null | grep -o '"tag_name": "[^"]*"' | head -1 | cu
 cur=$(cat "$VERSION_FILE" 2>/dev/null || echo none)
 [ "$latest" = "$cur" ] && [ "${BELKA_FORCE_UPDATE:-0}" != 1 ] && exit 0
 
+LOCK_DIR=/run/belka-updater.lock
+mkdir -p /run 2>/dev/null || true
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    echo "belka-updater: already running"
+    exit 0
+fi
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work"; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 url=$(fetch "$API" 2>/dev/null | grep -o "\"browser_download_url\": \"[^\"]*$ASSET\"" | head -1 | cut -d'"' -f4 || true)
 [ -n "$url" ] || exit 0
 fetch "$url" > "$work/$ASSET"
 tar -xzf "$work/$ASSET" -C "$work"
 staged="$work/belka-clearnet-ubuntu24-x86_64"
 [ -f "$staged/install.sh" ] || { echo "belka-updater: no install.sh in the tarball" >&2; exit 1; }
+pkg_ver=$(cat "$staged/version.txt" 2>/dev/null || true)
+[ "v$pkg_ver" = "$latest" ] || { echo "belka-updater: package version '$pkg_ver' does not match release '$latest'" >&2; exit 1; }
+[ -s "$staged/belka" ] || { echo "belka-updater: package has no belka binary" >&2; exit 1; }
 
 domain=$(cat "$DOMAIN_FILE" 2>/dev/null || echo "")
 if [ -n "$domain" ]; then
