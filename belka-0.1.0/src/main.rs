@@ -154,6 +154,17 @@ async fn main() {
     if cli_args.get(1).map(String::as_str) == Some("--verify-release") {
         std::process::exit(verify_release_manifest(&cli_args));
     }
+    if cli_args.get(1).map(String::as_str) == Some("--backup-db") {
+        let (Some(source), Some(destination)) = (cli_args.get(2), cli_args.get(3)) else {
+            eprintln!("usage: belka --backup-db <source> <destination>");
+            std::process::exit(2);
+        };
+        if let Err(error) = backup_database(source, destination).await {
+            eprintln!("backup-db: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     // У Belka своя база данных.
     let data_dir = PathBuf::from(std::env::var("BELKA_DATA_DIR").unwrap_or_else(|_| ".".into()));
     fs::create_dir_all(&data_dir).expect("не удалось создать каталог данных Belka");
@@ -843,6 +854,11 @@ async fn main() {
             "Исправлена кнопка принудительной проверки обновлений (кэш теперь действительно игнорируется).\nУбрано дублирование звука в WebRTC, ICE-кандидаты буферизуются до SDP, пиеры очищаются при выходе участника.\nАрхив instances.json кэшируется по пути и времени изменения; Android загружает списки всех трёх репозиториев.\nПубличные репозитории обновляются без токена; установщик записывает версию из тега.\nУбраны неточности в документации на четырёх языках и XSS в подсказке HTTP→HTTPS.",
         ),
         (
+            "2.37.1",
+            "HTTPS на Yggdrasil",
+            "По HTTP Yggdrasil-сервер теперь показывает короткую подсказку перейти на HTTPS: звонки и живые сообщения используют WebRTC и WebSocket. Ссылка на исходный код — для тех, кто хочет проверить сервер.",
+        ),
+        (
             "2.37",
             "Поддержка разработчиков",
             "В донатной модалке сайта и Android добавлены адреса создателей и разработчиков Belka: BTC, ETH и USDT. Кнопка владельца инстанса по-прежнему настраивается отдельно.",
@@ -957,7 +973,7 @@ async fn main() {
     let stored_versions: Vec<String> = sqlx::query_scalar("SELECT version FROM patch_notes")
         .fetch_all(&pool).await.unwrap_or_default();
     for version in stored_versions {
-        if version_tuple(&version).is_some_and(|value| value > (2, 60, 0)) {
+        if version_tuple(&version).is_some_and(|value| value > (2, 59, 0)) {
             sqlx::query("DELETE FROM patch_notes WHERE version = ?")
                 .bind(version).execute(&pool).await.unwrap();
         }
@@ -1111,7 +1127,7 @@ async fn main() {
             "/friends/requests/{id}/decline",
             post(decline_friend_request),
         )
-    .route("/friends/{id}", delete(remove_friend))
+        .route("/friends/{id}", delete(remove_friend))
         .route("/users/{id}/block", post(block_user).delete(unblock_user))
         .route("/profile", post(update_profile))
         .route("/me/nickname", post(change_nickname))
@@ -1548,6 +1564,21 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
+async fn backup_database(source: &str, destination: &str) -> Result<(), sqlx::Error> {
+    use sqlx::ConnectOptions as _;
+
+    let mut source = SqliteConnectOptions::new().filename(source).connect().await?;
+    sqlx::query("VACUUM INTO ?").bind(destination).execute(&mut source).await?;
+    let mut snapshot = SqliteConnectOptions::new()
+        .filename(destination).read_only(true).connect().await?;
+    let checks: Vec<String> = sqlx::query_scalar("PRAGMA quick_check")
+        .fetch_all(&mut snapshot).await?;
+    if checks != ["ok"] {
+        return Err(sqlx::Error::Protocol(format!("invalid SQLite snapshot: {checks:?}")));
+    }
+    Ok(())
+}
+
 async fn migrate_avatar_constraint(pool: &sqlx::SqlitePool) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let schema: String =
@@ -1929,9 +1960,7 @@ async fn me(
 }
 
 #[derive(Deserialize)]
-struct PresenceStatusInput {
-    status: String,
-}
+struct PresenceStatusInput { status: String }
 
 async fn set_presence_status(
     State(state): State<AppState>,
@@ -5171,6 +5200,7 @@ async fn list_conversation_members(
     })).collect()))
 }
 
+
 // ============================================================
 // Сообщения
 // ============================================================
@@ -6145,7 +6175,7 @@ fn instances_file_cached(
 
 /// Версия этого сервера. Поддерживать вровень с релизом (тот же номер,
 /// что у Android versionName), сверяется в /admin/update-check.
-const SERVER_VERSION: &str = "2.60";
+const SERVER_VERSION: &str = "2.60.1";
 
 fn version_tuple(text: &str) -> Option<(u64, u64, u64)> {
     let clean = text.trim().trim_start_matches('v');
@@ -6390,9 +6420,24 @@ async fn instances_list(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("belka")
         .to_string();
+    let https_port = std::env::var("BELKA_HTTPS_PORT")
+        .ok()
+        .and_then(|port| port.parse::<u16>().ok())
+        .unwrap_or(8443);
     let self_entry = serde_json::json!({
         "name": if is_clearnet { "Clearnet instance" } else { "Yggdrasil instance" },
-        "url": format!("https://{host}")
+        "url": if is_clearnet {
+            format!("https://{host}")
+        } else {
+            // Host может прийти с портом внутреннего HTTP-слушателя —
+            // оставляем только адрес (IPv6 в квадратных скобках).
+            let host_only = if let Some(inner) = host.strip_prefix('[') {
+                inner.split(']').next().map(|h| format!("[{h}]")).unwrap_or_else(|| host.clone())
+            } else {
+                host.split(':').next().unwrap_or(&host).to_string()
+            };
+            format!("https://{host_only}:{https_port}")
+        }
     });
     let mut clearnet: Vec<serde_json::Value> = Vec::new();
     let mut ygg: Vec<serde_json::Value> = Vec::new();
