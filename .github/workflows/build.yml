@@ -35,7 +35,12 @@ jobs:
         env:
           BELKA_APK_FILE: ${{ github.workspace }}/belka.apk
         run: |
-          base="https://github.com/${{ github.repository_owner }}/belka-android/releases/latest/download"
+          base="https://github.com/${{ github.repository_owner }}/belka-android/releases"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            base="$base/download/$GITHUB_REF_NAME"
+          else
+            base="$base/latest/download"
+          fi
           curl --retry 3 -fsSL "$base/belka.apk" -o "$BELKA_APK_FILE"
           curl --retry 3 -fsSL "$base/android-latest.json" -o "${{ github.workspace }}/android-latest.json"
           test -s "$BELKA_APK_FILE"
