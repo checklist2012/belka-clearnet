@@ -4,6 +4,8 @@ After=network.target belka-clearnet.service
 Requires=belka-clearnet.service
 
 [Service]
+RuntimeDirectory=belka-clearnet-tlswrap
+Environment=BELKA_TRAFFIC_FILE=/run/belka-clearnet-tlswrap/traffic.json
 User=root
 ExecStart=/usr/local/lib/belka-clearnet/tlswrap -dir /etc/belka-clearnet/tls -listen :8443 -upstream 127.0.0.1:18743
 Restart=on-failure
